@@ -90,7 +90,27 @@ fi
 BASE_SHA="$(git_host rev-parse "origin/$BASE_BRANCH")"
 
 # ------------------------------------------------------------- 3. o agente
-docker build -q -t "$IMAGEM" "$REPO_DIR/agente" >/dev/null
+# A imagem base é pública: o build usa uma configuração temporária do Docker,
+# sem auxiliar de credenciais (que pode não funcionar, ex.: WSL sem libsecret).
+construir_imagem() {
+  local cfg host status=0
+  host="${DOCKER_HOST:-$(docker context inspect -f '{{.Endpoints.docker.Host}}')}"
+  cfg="$(mktemp -d)"
+  echo '{"auths":{"https://index.docker.io/v1/":{}}}' > "$cfg/config.json"
+  if [[ -d "$HOME/.docker/cli-plugins" ]]; then ln -s "$HOME/.docker/cli-plugins" "$cfg/cli-plugins"; fi
+  DOCKER_CONFIG="$cfg" DOCKER_HOST="$host" docker build -q -t "$IMAGEM" "$REPO_DIR/agente" >/dev/null || status=$?
+  rm -rf "$cfg"
+  return "$status"
+}
+construir_imagem
+
+# Container do agente em execução; removido em qualquer saída (inclusive Ctrl+C),
+# para o agente não continuar consumindo a cota.
+CID=""
+remover_container() {
+  if [[ -n "$CID" ]]; then docker rm -f "$CID" >/dev/null 2>&1 || true; CID=""; fi
+}
+trap remover_container EXIT
 
 rodar_agente() {
   local prompt_file="$SAIDA/prompt.md"
@@ -105,7 +125,9 @@ rodar_agente() {
   # worktree), .git/config e hooks somente leitura, e o diretório de saída.
   # Nada de socket do Docker; nenhuma credencial git; só a credencial do agente.
   mkdir -p "$GIT_COMMON_DIR/hooks"
-  local -a cmd=(docker run --rm -i
+  # create + start + logs, e não `docker run`: em alguns ambientes (Rancher
+  # Desktop no WSL) a saída anexada se perde. O prompt vai pelo diretório montado.
+  local -a cmd=(docker create
     --user "$(id -u):$(id -g)"
     --cap-drop ALL --security-opt no-new-privileges
     -e "$AGENTE_CRED"
@@ -115,15 +137,25 @@ rodar_agente() {
     -v "$GIT_COMMON_DIR/hooks:$GIT_COMMON_DIR/hooks:ro"
     -v "$SAIDA:/fabrica-saida"
     -w "$WT"
+    --entrypoint sh
     "$IMAGEM"
+    -c 'exec claude "$@" < /fabrica-saida/prompt.md' claude
     -p --dangerously-skip-permissions --output-format text)
   if [[ -n "${FABRICA_MODEL:-}" ]]; then cmd+=(--model "$FABRICA_MODEL"); fi
 
-  if [[ -n "${FABRICA_TIMEOUT:-}" ]]; then
-    timeout "$FABRICA_TIMEOUT" "${cmd[@]}" < "$prompt_file" | tee -a "$SAIDA/agente.log"
-  else
-    "${cmd[@]}" < "$prompt_file" | tee -a "$SAIDA/agente.log"
-  fi
+  CID="$("${cmd[@]}")"
+  docker start "$CID" >/dev/null
+
+  local -a seguir=(docker logs -f "$CID")
+  if [[ -n "${FABRICA_TIMEOUT:-}" ]]; then seguir=(timeout "$FABRICA_TIMEOUT" "${seguir[@]}"); fi
+  "${seguir[@]}" 2>&1 | tee -a "$SAIDA/agente.log" \
+    || falha "o agente não terminou (tempo esgotado?). Log: $SAIDA/agente.log  Worktree: $WT"
+
+  local status
+  status="$(docker wait "$CID")"
+  remover_container
+  [[ "$status" == 0 ]] \
+    || falha "o agente terminou com erro (código $status). Log: $SAIDA/agente.log  Worktree: $WT"
 }
 
 conferir_saida_agente() {
