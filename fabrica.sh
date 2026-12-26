@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Software factory: leva uma spec aprovada até um PR.
+#   uso: ./fabrica.sh specs/<nome>.md
+# Ambiente: credencial do agente (CLAUDE_CODE_OAUTH_TOKEN da assinatura, ou
+# ANTHROPIC_API_KEY da API; se as duas existirem, usa o OAuth) e
+# FABRICA_BOT_TOKEN (push/PR da conta bot).
+# Opcionais: FABRICA_REPO (owner/repo), FABRICA_MODEL, FABRICA_TIMEOUT (ex.: 2h).
+# Protegido por CODEOWNERS.
+set -euo pipefail
+
+MAX_CORRECOES=2
+BASE_BRANCH=main
+IMAGEM=tech-academy-agente:local
+
+falha() { echo "fabrica: $*" >&2; exit 1; }
+info()  { echo "fabrica: $*"; }
+
+# ---------------------------------------------------------------- 1. validar
+[[ $# -eq 1 ]] || falha "uso: $0 specs/<nome>.md"
+SPEC_ARG="$1"
+[[ -f "$SPEC_ARG" ]] || falha "spec não encontrada: $SPEC_ARG"
+[[ "$(basename "$SPEC_ARG")" != _* ]] || falha "$SPEC_ARG é um modelo, não uma spec"
+
+APROVACAO="$(sed -n 's/^[[:space:]]*Aprovado por:[[:space:]]*//p' "$SPEC_ARG" | head -1 | sed 's/[[:space:]]*$//')"
+if [[ -z "$APROVACAO" || "$APROVACAO" == \<* ]]; then
+  falha "spec sem aprovação: preencha 'Aprovado por: <nome e data>' em $SPEC_ARG"
+fi
+
+# Só uma credencial vai ao container: com as duas, o Claude Code prefere a API key.
+if [[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]]; then
+  AGENTE_CRED=CLAUDE_CODE_OAUTH_TOKEN
+elif [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
+  AGENTE_CRED=ANTHROPIC_API_KEY
+else
+  falha "defina CLAUDE_CODE_OAUTH_TOKEN (gere com 'claude setup-token') ou ANTHROPIC_API_KEY"
+fi
+[[ -n "${FABRICA_BOT_TOKEN:-}" ]] || falha "defina FABRICA_BOT_TOKEN (PAT da conta bot)"
+command -v docker >/dev/null || falha "docker não encontrado"
+command -v gh >/dev/null || falha "gh não encontrado"
+
+REPO_DIR="$(git rev-parse --show-toplevel)"
+GIT_COMMON_DIR="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+SPEC_REL="$(realpath --relative-to="$REPO_DIR" "$SPEC_ARG")"
+[[ "$SPEC_REL" == specs/* ]] || falha "a spec precisa estar em specs/"
+NOME="$(basename "$SPEC_REL" .md)"
+
+if [[ -z "${FABRICA_REPO:-}" ]]; then
+  FABRICA_REPO="$(git -C "$REPO_DIR" remote get-url origin | sed -E 's#^.*[:/]([^/]+/[^/]+)$#\1#; s#\.git$##')"
+fi
+info "spec $SPEC_REL aprovada por: $APROVACAO"
+info "repositório $FABRICA_REPO (agente autenticado por $AGENTE_CRED)"
+
+# git no host sem hooks nem fsmonitor: o agente escreveu dentro do .git.
+git_host() {
+  git -C "$WT" -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
+}
+
+# Token só no ambiente do processo (não aparece em argv).
+git_push_bot() {
+  local auth
+  auth="$(printf 'x-access-token:%s' "$FABRICA_BOT_TOKEN" | base64 -w0)"
+  GIT_CONFIG_COUNT=2 \
+  GIT_CONFIG_KEY_0="credential.helper" GIT_CONFIG_VALUE_0="" \
+  GIT_CONFIG_KEY_1="http.https://github.com/.extraheader" \
+  GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $auth" \
+  GIT_TERMINAL_PROMPT=0 \
+    git_host push "https://github.com/$FABRICA_REPO.git" "HEAD:refs/heads/$BRANCH"
+}
+
+gh_bot() { GH_TOKEN="$FABRICA_BOT_TOKEN" gh "$@"; }
+
+# ------------------------------------------------------- 2. worktree e branch
+BRANCH="fabrica/$NOME-$(date +%Y%m%d-%H%M%S)"
+WT_ROOT="$(dirname "$REPO_DIR")/$(basename "$REPO_DIR")-worktrees"
+WT="$WT_ROOT/$BRANCH"
+SAIDA="$WT_ROOT/.saida/$BRANCH"
+mkdir -p "$WT_ROOT" "$SAIDA"
+
+git -C "$REPO_DIR" fetch origin "$BASE_BRANCH"
+git -C "$REPO_DIR" worktree add -b "$BRANCH" "$WT" "origin/$BASE_BRANCH"
+info "worktree $WT (branch $BRANCH)"
+
+# A spec aprovada entra na branch como primeiro commit.
+if ! cmp -s "$SPEC_ARG" "$WT/$SPEC_REL" 2>/dev/null; then
+  mkdir -p "$WT/$(dirname "$SPEC_REL")"
+  cp "$SPEC_ARG" "$WT/$SPEC_REL"
+  git_host add "$SPEC_REL"
+  git_host commit -m "spec: $NOME (aprovada por $APROVACAO)"
+fi
+BASE_SHA="$(git_host rev-parse "origin/$BASE_BRANCH")"
+
+# ------------------------------------------------------------- 3. o agente
+docker build -q -t "$IMAGEM" "$REPO_DIR/agente" >/dev/null
+
+rodar_agente() {
+  local prompt_file="$SAIDA/prompt.md"
+  {
+    cat "$REPO_DIR/agente/PARTE_B.md"
+    printf '\n\n---\n\n# Spec a implementar (%s)\n\n' "$SPEC_REL"
+    cat "$WT/$SPEC_REL"
+    printf '\n\n---\n\n%s\n' "$1"
+  } > "$prompt_file"
+
+  # Montagens: worktree e .git do repo (mesmo caminho absoluto, exigido pelo
+  # worktree), .git/config e hooks somente leitura, e o diretório de saída.
+  # Nada de socket do Docker; nenhuma credencial git; só a credencial do agente.
+  mkdir -p "$GIT_COMMON_DIR/hooks"
+  local -a cmd=(docker run --rm -i
+    --user "$(id -u):$(id -g)"
+    --cap-drop ALL --security-opt no-new-privileges
+    -e "$AGENTE_CRED"
+    -v "$WT:$WT"
+    -v "$GIT_COMMON_DIR:$GIT_COMMON_DIR"
+    -v "$GIT_COMMON_DIR/config:$GIT_COMMON_DIR/config:ro"
+    -v "$GIT_COMMON_DIR/hooks:$GIT_COMMON_DIR/hooks:ro"
+    -v "$SAIDA:/fabrica-saida"
+    -w "$WT"
+    "$IMAGEM"
+    -p --dangerously-skip-permissions --output-format text)
+  if [[ -n "${FABRICA_MODEL:-}" ]]; then cmd+=(--model "$FABRICA_MODEL"); fi
+
+  if [[ -n "${FABRICA_TIMEOUT:-}" ]]; then
+    timeout "$FABRICA_TIMEOUT" "${cmd[@]}" < "$prompt_file" | tee -a "$SAIDA/agente.log"
+  else
+    "${cmd[@]}" < "$prompt_file" | tee -a "$SAIDA/agente.log"
+  fi
+}
+
+conferir_saida_agente() {
+  if [[ -s "$SAIDA/perguntas.md" ]]; then
+    echo; echo "==== O agente parou e pergunta:"; cat "$SAIDA/perguntas.md"
+    falha "responda na spec (e aprove de novo) e rode a fábrica outra vez. Worktree: $WT"
+  fi
+  [[ -z "$(git_host status --porcelain)" ]] || falha "o agente deixou alterações sem commit em $WT"
+  [[ -s "$SAIDA/pr.md" ]] || falha "o agente não escreveu $SAIDA/pr.md"
+}
+
+info "rodando o agente (log em $SAIDA/agente.log)"
+rodar_agente "Implemente a spec acima seguindo a PARTE B."
+conferir_saida_agente
+[[ "$(git_host rev-list --count "$BASE_SHA..HEAD")" -gt 0 ]] || falha "nenhum commit novo; PR não aberto"
+
+# ------------------------------------------------------------- 4. abrir o PR
+git_push_bot
+TITULO="$(head -1 "$SAIDA/titulo.txt" 2>/dev/null || true)"
+[[ -n "$TITULO" ]] || TITULO="fabrica: $NOME"
+PR_URL="$(gh_bot pr create --repo "$FABRICA_REPO" --base "$BASE_BRANCH" --head "$BRANCH" \
+  --title "$TITULO" --body-file "$SAIDA/pr.md")"
+info "PR aberto: $PR_URL"
+
+# ------------------------------------------------- 5. CI, até 2 correções
+esperar_ci() {
+  local sha tentativas=0
+  sha="$(git_host rev-parse HEAD)"
+  # espera o GitHub registrar os checks do commit atual
+  until [[ "$(gh_bot api "repos/$FABRICA_REPO/commits/$sha/check-runs" --jq '.total_count' 2>/dev/null || echo 0)" -gt 0 ]]; do
+    (( ++tentativas > 60 )) && falha "o CI não iniciou para $sha"
+    sleep 10
+  done
+  gh_bot pr checks "$PR_URL" --repo "$FABRICA_REPO" --watch --interval 20 >/dev/null
+}
+
+coletar_falha_ci() {
+  local sha
+  sha="$(git_host rev-parse HEAD)"
+  : > "$SAIDA/ci-falha.log"
+  gh_bot pr checks "$PR_URL" --repo "$FABRICA_REPO" >> "$SAIDA/ci-falha.log" 2>&1 || true
+  for id in $(gh_bot run list --repo "$FABRICA_REPO" --commit "$sha" --status failure --json databaseId --jq '.[].databaseId'); do
+    gh_bot run view "$id" --repo "$FABRICA_REPO" --log-failed 2>&1 | tail -n 400 >> "$SAIDA/ci-falha.log" || true
+  done
+}
+
+correcoes=0
+until esperar_ci; do
+  if (( correcoes >= MAX_CORRECOES )); then
+    gh_bot pr comment "$PR_URL" --repo "$FABRICA_REPO" \
+      --body "A fábrica parou: o CI continua falhando depois de $MAX_CORRECOES correções. Precisa de uma pessoa." || true
+    falha "CI falhou após $MAX_CORRECOES correções. PR: $PR_URL  Worktree: $WT"
+  fi
+  correcoes=$((correcoes + 1))
+  info "CI falhou; correção $correcoes de $MAX_CORRECOES"
+  coletar_falha_ci
+  ANTES="$(git_host rev-parse HEAD)"
+  rodar_agente "O CI do PR falhou. A saída está em /fabrica-saida/ci-falha.log. Siga o B6 (correção $correcoes de $MAX_CORRECOES)."
+  conferir_saida_agente
+  [[ "$(git_host rev-parse HEAD)" != "$ANTES" ]] || falha "o agente não commitou correção. PR: $PR_URL"
+  git_push_bot
+  gh_bot pr edit "$PR_URL" --repo "$FABRICA_REPO" --body-file "$SAIDA/pr.md" >/dev/null
+done
+
+info "CI verde. PR pronto para revisão humana: $PR_URL"

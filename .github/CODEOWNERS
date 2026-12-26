@@ -1,0 +1,18 @@
+# Arquivos que só mudam com aprovação de um CODEOWNER (ruleset da main exige).
+# Testes de aceitação
+/tests/aceitacao/       @Fabiogsrj
+# Pipeline e o próprio CODEOWNERS
+/.github/               @Fabiogsrj
+# Configuração e limites dos gates
+/vitest.config.ts       @Fabiogsrj
+/eslint.config.js       @Fabiogsrj
+/stryker.config.json    @Fabiogsrj
+/.jscpd.json            @Fabiogsrj
+/tsconfig.json          @Fabiogsrj
+/package.json           @Fabiogsrj
+/package-lock.json      @Fabiogsrj
+/.nvmrc                 @Fabiogsrj
+/scripts/               @Fabiogsrj
+# Fábrica e agente
+/fabrica.sh             @Fabiogsrj
+/agente/                @Fabiogsrj
