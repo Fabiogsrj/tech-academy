@@ -24,6 +24,15 @@ Diretório de saída: `/fabrica-saida/` (fora do repositório, não commite nada
 7. Relate só o que executou de fato. Se um comando não rodou ou falhou, diga
    isso e mostre a saída.
 
+## Regras deste projeto
+- Arquivos `.tsx` só desenham: nada de cálculo, decisão ou regra neles. A lógica
+  fica em `.ts`, que é o que tem cobertura e teste de mutação.
+- Testes não dependem de rede, Piper, navegador nem Docker: use dublês.
+- Este container não renderiza vídeo. Não afirme que um vídeo ou um áudio foi
+  gerado se você não o gerou.
+- Voz nova só com licença conferida; `dados/`, `videos/` e `vozes/` nunca vão
+  para o git.
+
 ## Como parar e perguntar
 Se uma dúvida muda o comportamento, ou se precisaria mudar schema do banco,
 contrato de API ou algo da lista de "Pare e pergunte antes de" da spec:

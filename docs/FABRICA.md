@@ -91,6 +91,17 @@ parar com perguntas, o script mostra as perguntas e não abre PR.
 Opcionais: `FABRICA_MODEL` (modelo do agente), `FABRICA_TIMEOUT` (ex.: `2h`),
 `FABRICA_REPO` (`owner/repo`, padrão: o remote `origin`).
 
+## Voz e vídeo
+- `./scripts/baixar-vozes.sh` baixa as vozes pt_BR (`cadu` e `jeff`, dados em
+  CC0) para `vozes/`, numa revisão fixa e conferindo o SHA-256.
+- `docker build -t tech-academy-render render/` cria a imagem com o Piper e as
+  bibliotecas do navegador de renderização.
+- Animação: [Remotion](https://www.remotion.dev/docs/license/faq), gratuito para
+  indivíduo ou equipe de até 3 pessoas. Voz: Piper (GPL-3.0), executado como
+  programa separado.
+- `.tsx` passa por typecheck, complexidade e duplicação, mas **não** por
+  cobertura nem mutação: confira o visual assistindo.
+
 ## Para quem revisa o PR
 - A regra de negócio está certa, além de os testes passarem?
 - Há exclusão de dados ou mudança de schema inesperada?
