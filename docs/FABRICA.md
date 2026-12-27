@@ -34,24 +34,25 @@ Observações:
   revisão de CODEOWNER, aprovação descartada em novo push e os 4 checks verdes.
   Bypass: só o papel Admin, e só **via PR** (o GitHub não deixa o autor aprovar
   o próprio PR; push direto continua recusado).
-- **branches**: fora de `fabrica/**`, criar, atualizar e apagar branches é só
-  para Admin. A conta bot (Write) só empurra para `fabrica/**`.
+- **branches**: fora de `fabrica/**` e da main, criar, atualizar e apagar
+  branches é só para Admin. A conta bot (Write) só empurra para `fabrica/**`.
+  A main fica **fora** deste ruleset: a regra de atualização bloquearia o merge
+  normal de um PR aprovado ("Cannot update this protected ref").
+- Consequência: com o PR aprovado e verde, quem tem Write (inclusive o bot)
+  consegue fazer o merge. O agente não tem token e o script nunca faz merge.
+- PR aberto pelo bot: aprove normalmente. PR aberto pelo próprio dono do repo:
+  o merge usa o bypass de Admin (`gh pr merge <n> --merge --admin`).
 
 ## Conta bot (setup manual)
 1. Crie uma conta GitHub separada (ex.: `fabiogsrj-bot`) com 2FA.
 2. Na conta principal, convide o bot como colaborador **Write** neste repo.
-3. Logado como bot, crie um **fine-grained PAT**:
-   - Resource owner: `Fabiogsrj`; Repository access: **só** `tech-academy`
-   - Permissions: `Contents: Read and write`, `Pull requests: Read and write`,
-     `Actions: Read` (ler logs do CI que falhou), `Metadata: Read`.
-     **Não** conceda `Workflows` nem `Administration`.
-   - Expiração curta (ex.: 90 dias).
-   - Se o GitHub não oferecer `Fabiogsrj/tech-academy` no fine-grained (repo de
-     outro usuário, onde o bot é só colaborador), use um **PAT classic** com
-     apenas o escopo `repo` — **sem** `workflow`. O bot só tem acesso a este
-     repo, e o ruleset de branches limita o push a `fabrica/**`.
-4. Guarde o token fora do repo e exporte ao rodar a fábrica:
-   `export FABRICA_BOT_TOKEN=...`.
+3. Aceite o convite logado como bot.
+4. Ainda como bot, crie um **PAT classic** (github.com/settings/tokens/new)
+   marcando **somente** `public_repo`, sem `workflow`, com expiração curta
+   (ex.: 90 dias). O tipo fine-grained não alcança um repositório pessoal de
+   outro usuário em que a conta é só colaboradora. Se o repo voltar a ser
+   privado, `public_repo` deixa de bastar.
+5. Guarde o token num gerenciador de senhas, nunca no repo nem em `.env`.
 
 ## Rodando a fábrica
 Pré-requisitos: Docker, `gh`, `FABRICA_BOT_TOKEN` e uma credencial do agente:
@@ -70,6 +71,12 @@ Para não deixar segredos no histórico do shell:
     read -rs FABRICA_BOT_TOKEN && export FABRICA_BOT_TOKEN
 
     ./fabrica.sh specs/<nome>.md
+
+O `export` vale só no terminal em que foi feito. O token do `claude setup-token`
+começa com `sk-ant-oat` e é longo: se quebrar em duas linhas no terminal, confira
+que foi copiado sem espaço (o script recusa tokens com espaço).
+
+Depois de `PR aberto:`, o script espera o CI em silêncio; não interrompa.
 
 O container recebe só o worktree e a credencial do agente: sem token git e sem
 socket do Docker. Push e PR são feitos pelo script, no host, com o token do bot.
