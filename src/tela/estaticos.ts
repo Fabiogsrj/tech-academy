@@ -18,6 +18,7 @@ label { display: block; margin-top: 1rem; }
 input, textarea { width: 100%; box-sizing: border-box; font: inherit; }
 button { margin-top: 0.5rem; }
 .texto { white-space: pre-wrap; }
+video { display: block; max-width: 100%; max-height: 80vh; }
 .erro, .impedimento, .contador.excedido { color: #c00000; }
 .contador.excedido { font-weight: bold; }
 `;

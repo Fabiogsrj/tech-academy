@@ -3,19 +3,29 @@ import type { ReactNode } from "react";
 import type { DadosRoteiro, Roteiro } from "../roteiro/roteiro.js";
 import type { Contagem } from "./contagem.js";
 
-function Pagina({ titulo, erro, children }: { titulo: string; erro?: string; children: ReactNode }) {
+interface Moldura {
+  titulo: string;
+  erro?: string;
+  // Segundos até a página se recarregar sozinha.
+  atualizarEm?: number;
+  children: ReactNode;
+}
+
+export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
   return (
     <html lang="pt-BR">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {atualizarEm && <meta httpEquiv="refresh" content={String(atualizarEm)} />}
         <title>{titulo}</title>
         <link rel="stylesheet" href="/estilo.css" />
       </head>
       <body>
         <nav>
           <a href="/">Roteiros</a> <a href="/arquivados">Arquivados</a>{" "}
-          <a href="/roteiros/novo">Novo roteiro</a>
+          <a href="/roteiros/novo">Novo roteiro</a> <a href="/videos">Vídeos</a>{" "}
+          <a href="/pronuncia">Pronúncia</a>
         </nav>
         <h1>{titulo}</h1>
         {erro && (
@@ -29,7 +39,7 @@ function Pagina({ titulo, erro, children }: { titulo: string; erro?: string; chi
   );
 }
 
-function Botao({ acao, rotulo }: { acao: string; rotulo: string }) {
+export function Botao({ acao, rotulo }: { acao: string; rotulo: string }) {
   return (
     <form method="post" action={acao}>
       <button type="submit">{rotulo}</button>
@@ -47,6 +57,7 @@ function Lista({ id, titulo, roteiros }: { id: string; titulo: string; roteiros:
           <li key={r.id}>
             <a href={`/roteiros/${r.id}`}>{r.titulo}</a>
             <a href={`/roteiros/${r.id}/revisao`}>Revisar</a>
+            <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
             <Botao acao={`/roteiros/${r.id}/arquivar`} rotulo="Arquivar" />
           </li>
         ))}
@@ -72,6 +83,7 @@ export function PaginaArquivados({ arquivados }: { arquivados: Roteiro[] }) {
         {arquivados.map((r) => (
           <li key={r.id}>
             <span>{r.titulo}</span>
+            <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
             <Botao acao={`/roteiros/${r.id}/desarquivar`} rotulo="Desarquivar" />
           </li>
         ))}
@@ -108,7 +120,8 @@ export function PaginaFormulario({ titulo, acao, valores, contagem, salvo, erro 
       {salvo && (
         <>
           <p>
-            <a href={`/roteiros/${salvo.id}/revisao`}>Revisar a versão salva</a>
+            <a href={`/roteiros/${salvo.id}/revisao`}>Revisar a versão salva</a>{" "}
+            <a href={`/roteiros/${salvo.id}/videos`}>Vídeos</a>
           </p>
           <Botao acao={`/roteiros/${salvo.id}/arquivar`} rotulo="Arquivar" />
         </>

@@ -2,6 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { Roteiros } from "../roteiro/roteiros.js";
+import { criarEstudio, type Estudio } from "../video/estudio.js";
+import { gerador } from "../video/gerar.js";
 import { estatico } from "./estaticos.js";
 import { texto, type Resposta } from "./respostas.js";
 import { responder } from "./rotas.js";
@@ -26,7 +28,7 @@ async function lerCorpo(pedido: IncomingMessage): Promise<string | undefined> {
 }
 
 async function atender(
-  roteiros: Roteiros,
+  { roteiros, estudio }: Sistema,
   pastaScripts: string,
   pedido: IncomingMessage,
 ): Promise<Resposta> {
@@ -39,18 +41,32 @@ async function atender(
   if (arquivo) return arquivo;
   const corpo = await lerCorpo(pedido);
   if (corpo === undefined) return texto("envio grande demais", 413);
-  return responder({ roteiros, campos: new URLSearchParams(corpo) }, metodo, caminho);
+  const campos = new URLSearchParams(corpo);
+  const { range } = pedido.headers;
+  return responder({ roteiros, estudio, campos, intervalo: range }, metodo, caminho);
 }
 
-function enviar(saida: ServerResponse, { status, corpo, tipo, destino }: Resposta): void {
+function enviar(saida: ServerResponse, resposta: Resposta): void {
+  const { status, corpo, tipo, destino, cabecalhos } = resposta;
   const local = destino ? { location: destino } : {};
-  saida.writeHead(status, { ...CABECALHOS, "content-type": tipo, ...local });
+  saida.writeHead(status, { ...CABECALHOS, "content-type": tipo, ...local, ...cabecalhos });
   saida.end(corpo);
 }
 
-export function criarServidor(roteiros: Roteiros, pastaScripts = PASTA_COMPILADA): Server {
+interface Sistema {
+  roteiros: Roteiros;
+  estudio: Estudio;
+}
+
+const estudioPadrao = (roteiros: Roteiros) => criarEstudio({ roteiros, gerar: gerador() });
+
+export function criarServidor(
+  roteiros: Roteiros,
+  pastaScripts = PASTA_COMPILADA,
+  estudio = estudioPadrao(roteiros),
+): Server {
   return createServer((pedido, saida) => {
-    atender(roteiros, pastaScripts, pedido)
+    atender({ roteiros, estudio }, pastaScripts, pedido)
       .catch((erro: unknown) => {
         console.error(erro);
         return texto("erro interno; veja o terminal", 500);
@@ -70,9 +86,14 @@ export async function iniciar(
   roteiros: Roteiros,
   porta: number,
   avisar: (mensagem: string) => void,
+  // Sem padrão: retomar a fila altera dados/, e quem chama diz quais.
+  estudio: Estudio,
 ): Promise<Server> {
-  const servidor = criarServidor(roteiros);
+  const servidor = criarServidor(roteiros, PASTA_COMPILADA, estudio);
   await escutar(servidor, porta);
+  // Só depois de ocupar a porta: uma segunda cópia do sistema, na mesma porta,
+  // não pode marcar como falho o vídeo que a primeira está gerando.
+  estudio.retomar();
   const { port } = servidor.address() as AddressInfo;
   avisar(`Roteiros em http://${ENDERECO}:${port} (Ctrl+C para sair)`);
   return servidor;

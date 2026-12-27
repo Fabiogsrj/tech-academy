@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { abrirRoteiros, type Roteiros } from "../../../src/roteiro/roteiros.js";
 import { SCRIPTS } from "../../../src/tela/estaticos.js";
 import { criarServidor, escutar, iniciar, LIMITE_CORPO } from "../../../src/tela/servidor.js";
+import { criarEstudio } from "../../../src/video/estudio.js";
 
 describe("servidor da tela", () => {
   let pasta: string;
@@ -184,13 +185,27 @@ describe("servidor da tela", () => {
     expect(erro).toHaveBeenCalledTimes(2);
   });
 
+  const estudio = () => criarEstudio({ roteiros, gerar: async () => {}, pasta });
+
   it("iniciar escuta só no próprio computador e diz o endereço", async () => {
     const avisar = vi.fn();
-    const outro = await iniciar(roteiros, 0, avisar);
+    const outro = await iniciar(roteiros, 0, avisar, estudio());
     const { address, port } = outro.address() as AddressInfo;
     await new Promise((feito) => outro.close(feito));
     expect(address).toBe("127.0.0.1");
     expect(avisar).toHaveBeenCalledWith(`Roteiros em http://127.0.0.1:${port} (Ctrl+C para sair)`);
+  });
+
+  it("iniciar retoma a fila, mas não quando a porta está ocupada", async () => {
+    const primeiro = estudio();
+    const retomar = vi.spyOn(primeiro, "retomar");
+    const porta = (servidor.address() as AddressInfo).port;
+    await expect(iniciar(roteiros, porta, vi.fn(), primeiro)).rejects.toThrow("EADDRINUSE");
+    expect(retomar).not.toHaveBeenCalled();
+
+    const outro = await iniciar(roteiros, 0, vi.fn(), primeiro);
+    await new Promise((feito) => outro.close(feito));
+    expect(retomar).toHaveBeenCalledOnce();
   });
 
   it("escutar recusa uma porta ocupada", async () => {

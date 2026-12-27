@@ -15,7 +15,8 @@ export function pedidoPermitido(
 
 export const CABECALHOS = {
   "content-security-policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; " +
+    "default-src 'none'; script-src 'self'; style-src 'self'; media-src 'self'; " +
+    "form-action 'self'; " +
     "base-uri 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   // "no-referrer" faria o navegador enviar "Origin: null" nos formulários.
