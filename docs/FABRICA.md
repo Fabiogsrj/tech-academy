@@ -96,8 +96,8 @@ para concluir. O script mostra esse comando no começo de cada execução.
 A aprovação é lida da spec do repositório.
 
 ### Memória
-O container do agente é limitado a 2500 MB, sem swap (`FABRICA_MEMORIA` para
-mudar), e a mutação usa 2 processos (`concurrency` no `stryker.config.json`).
+O container do agente é limitado a 2500 MB (`FABRICA_MEMORIA` para
+mudar; no WSL o swap não é limitado), e a mutação usa 2 processos (`concurrency` no `stryker.config.json`).
 Sem esses limites, o Stryker abria um processo por núcleo e travava uma VM de
 WSL com 3,8 GB.
 
