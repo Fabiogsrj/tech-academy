@@ -1,6 +1,5 @@
 // Testes de aceitação da spec specs/04-narracao-legendas.md.
 // Protegido: só muda com aprovação humana (CODEOWNERS).
-// Falta o critério do R4 (tempos dos blocos): depende de resposta sobre a regra.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,6 +57,36 @@ describe("Narração e legendas (aceitação)", () => {
     expect(trechos.map((t) => t.frase)).toEqual(["Um.", "Dois?", "Três!"]);
     expect(falado).toEqual(["Um.", "Dois?", "Três!"]);
     expect(trechos.map((t) => t.inicio)).toEqual([0, 1, 2]);
+  });
+
+  it("R4. QUANDO a frase tem 12 palavras, DEVE gerar blocos de 5, 5 e 2, sem intervalo nem sobreposição, somando a duração da frase", async () => {
+    segundosPorFrase = 12;
+    const roteiro = aprovado("Antes. um um um um um um um um um um um um.");
+    const trecho = (await pedir(roteiro)).trechos[1]!;
+    expect(trecho.blocos.map((b) => b.texto.split(" ").length)).toEqual([5, 5, 2]);
+    expect(trecho.blocos.map((b) => [b.inicio, b.fim])).toEqual([
+      [12, 17],
+      [17, 22],
+      [22, 24],
+    ]);
+    const soma = trecho.blocos.reduce((total, b) => total + (b.fim - b.inicio), 0);
+    expect(soma).toBe(trecho.duracao);
+  });
+
+  it('R4. QUANDO um bloco é só "2026.", DEVE receber tempo pelo peso 4', async () => {
+    // Primeiro bloco: 21 letras; segundo: 4 algarismos.
+    segundosPorFrase = 25;
+    const { trechos } = await pedir(aprovado("Um dois três quatro cinco 2026."));
+    expect(trechos[0]?.blocos).toEqual([
+      { texto: "Um dois três quatro cinco", inicio: 0, fim: 21 },
+      { texto: "2026.", inicio: 21, fim: 25 },
+    ]);
+  });
+
+  it("R4. QUANDO a frase não tem letra nem algarismo, o único bloco DEVE ficar com o tempo todo dela", async () => {
+    segundosPorFrase = 3;
+    const { trechos } = await pedir(aprovado("Antes.\n— ..."));
+    expect(trechos[1]?.blocos).toEqual([{ texto: "— ...", inicio: 3, fim: 6 }]);
   });
 
   it('R5. QUANDO "API" está no dicionário como "a pê i", DEVE falar assim e legendar "API"', async () => {

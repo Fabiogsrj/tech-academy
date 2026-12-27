@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { emBlocos } from "../../../src/narracao/legendas.js";
+import { emBlocos, temporizar } from "../../../src/narracao/legendas.js";
 import { narrar } from "../../../src/narracao/narrar.js";
 import { sintetizadorPiper } from "../../../src/narracao/piper.js";
 import { aplicarPronuncia } from "../../../src/narracao/pronuncia.js";
@@ -41,6 +41,37 @@ describe("emBlocos", () => {
 
   it("devolve lista vazia sem texto", () => {
     expect(emBlocos("")).toEqual([]);
+  });
+});
+
+describe("temporizar", () => {
+  it("divide o tempo por letras e algarismos, ignorando sinais", () => {
+    expect(temporizar(["ab, — !", "é2026..."], 10, 17)).toEqual([
+      { texto: "ab, — !", inicio: 10, fim: 12 },
+      { texto: "é2026...", inicio: 12, fim: 17 },
+    ]);
+  });
+
+  it("não conta o acento separado da letra", () => {
+    const blocos = temporizar(["e\u0301", "a"], 0, 2);
+    expect(blocos.map((b) => b.fim)).toEqual([1, 2]);
+  });
+
+  it("emenda os blocos e termina exatamente no fim da frase", () => {
+    const [inicio, fim] = [0.1, 0.7];
+    const blocos = temporizar(["a", "bb", "cccc"], inicio, fim);
+    expect(blocos[0]?.inicio).toBe(inicio);
+    expect(blocos[1]?.inicio).toBe(blocos[0]?.fim);
+    expect(blocos[2]?.inicio).toBe(blocos[1]?.fim);
+    expect(blocos[2]?.fim).toBe(fim);
+  });
+
+  it("dá o tempo todo ao bloco sem letra nem algarismo", () => {
+    expect(temporizar(["..."], 1, 4)).toEqual([{ texto: "...", inicio: 1, fim: 4 }]);
+  });
+
+  it("devolve vazio sem blocos", () => {
+    expect(temporizar([], 0, 1)).toEqual([]);
   });
 });
 
@@ -147,8 +178,22 @@ describe("narrar", () => {
       voz: "v",
       duracao: 3.5,
       trechos: [
-        { frase: "Um.", legendas: ["Um."], audio: join(destino, "frase-1.wav"), inicio: 0, duracao: 1.5 },
-        { frase: "Dois.", legendas: ["Dois."], audio: join(destino, "frase-2.wav"), inicio: 1.5, duracao: 2 },
+        {
+          frase: "Um.",
+          legendas: ["Um."],
+          blocos: [{ texto: "Um.", inicio: 0, fim: 1.5 }],
+          audio: join(destino, "frase-1.wav"),
+          inicio: 0,
+          duracao: 1.5,
+        },
+        {
+          frase: "Dois.",
+          legendas: ["Dois."],
+          blocos: [{ texto: "Dois.", inicio: 1.5, fim: 3.5 }],
+          audio: join(destino, "frase-2.wav"),
+          inicio: 1.5,
+          duracao: 2,
+        },
       ],
     });
   });

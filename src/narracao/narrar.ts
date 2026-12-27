@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { ErroDeRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import { dividirFrases } from "../roteiro/texto.js";
-import { emBlocos } from "./legendas.js";
+import { emBlocos, temporizar, type Bloco } from "./legendas.js";
 import { sintetizadorPiper, type Sintetizar } from "./piper.js";
 import { aplicarPronuncia, type Dicionario } from "./pronuncia.js";
 import { listarVozes } from "./vozes.js";
@@ -21,6 +21,8 @@ export interface Pedido {
 export interface Trecho {
   frase: string;
   legendas: string[];
+  // Cada legenda com o momento em que aparece e some, na linha do tempo da narração.
+  blocos: Bloco[];
   audio: string;
   inicio: number;
   duracao: number;
@@ -60,7 +62,9 @@ export async function narrar(roteiro: Roteiro, pedido: Pedido): Promise<Narracao
     bytes += lido.bytes;
     duracao = bytes / lido.bytesPorSegundo;
     const doTrecho = lido.bytes / lido.bytesPorSegundo;
-    trechos.push({ frase, legendas: emBlocos(frase), audio, inicio, duracao: doTrecho });
+    const legendas = emBlocos(frase);
+    const blocos = temporizar(legendas, inicio, duracao);
+    trechos.push({ frase, legendas, blocos, audio, inicio, duracao: doTrecho });
   }
   recusarLongo(duracao);
   return { voz, duracao, trechos };
