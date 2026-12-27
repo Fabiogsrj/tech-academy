@@ -1,22 +1,35 @@
 #!/usr/bin/env bash
 # Software factory: leva uma spec aprovada até um PR.
 #   uso: ./fabrica.sh specs/<nome>.md
+#        ./fabrica.sh --retomar <branch ou pasta do worktree>
 # Ambiente: credencial do agente (CLAUDE_CODE_OAUTH_TOKEN da assinatura, ou
 # ANTHROPIC_API_KEY da API; se as duas existirem, usa o OAuth) e
 # FABRICA_BOT_TOKEN (push/PR da conta bot).
-# Opcionais: FABRICA_REPO (owner/repo), FABRICA_MODEL, FABRICA_TIMEOUT (ex.: 2h).
+# Opcionais: FABRICA_REPO (owner/repo), FABRICA_MODEL, FABRICA_TIMEOUT (ex.: 2h),
+# FABRICA_MEMORIA (limite do container do agente; padrão 2500m).
 # Protegido por CODEOWNERS.
 set -euo pipefail
 
 MAX_CORRECOES=2
 BASE_BRANCH=main
 IMAGEM=tech-academy-agente:local
+MEMORIA="${FABRICA_MEMORIA:-2500m}"
 
 falha() { echo "fabrica: $*" >&2; exit 1; }
 info()  { echo "fabrica: $*"; }
 
 # ---------------------------------------------------------------- 1. validar
-[[ $# -eq 1 ]] || falha "uso: $0 specs/<nome>.md"
+USO="uso: $0 specs/<nome>.md | $0 --retomar <branch ou pasta do worktree>"
+RETOMAR=""
+if [[ "${1:-}" == --retomar ]]; then
+  [[ $# -eq 2 ]] || falha "$USO"
+  RETOMAR="$(basename "$2")"
+  [[ "$RETOMAR" =~ ^(.+)-[0-9]{8}-[0-9]{6}$ ]] || falha "não é um worktree da fábrica: $2"
+  # A aprovação é sempre lida da spec do repositório, nunca da cópia no
+  # worktree, que o agente pode ter alterado.
+  set -- "$(git rev-parse --show-toplevel)/specs/${BASH_REMATCH[1]}.md"
+fi
+[[ $# -eq 1 ]] || falha "$USO"
 SPEC_ARG="$1"
 [[ -f "$SPEC_ARG" ]] || falha "spec não encontrada: $SPEC_ARG"
 [[ "$(basename "$SPEC_ARG")" != _* ]] || falha "$SPEC_ARG é um modelo, não uma spec"
@@ -75,22 +88,34 @@ git_push_bot() {
 gh_bot() { GH_TOKEN="$FABRICA_BOT_TOKEN" gh "$@"; }
 
 # ------------------------------------------------------- 2. worktree e branch
-BRANCH="fabrica/$NOME-$(date +%Y%m%d-%H%M%S)"
 WT_ROOT="$(dirname "$REPO_DIR")/$(basename "$REPO_DIR")-worktrees"
+BRANCH="fabrica/${RETOMAR:-$NOME-$(date +%Y%m%d-%H%M%S)}"
 WT="$WT_ROOT/$BRANCH"
 SAIDA="$WT_ROOT/.saida/$BRANCH"
 mkdir -p "$WT_ROOT" "$SAIDA"
 
 git -C "$REPO_DIR" fetch origin "$BASE_BRANCH"
-git -C "$REPO_DIR" worktree add -b "$BRANCH" "$WT" "origin/$BASE_BRANCH"
-info "worktree $WT (branch $BRANCH)"
+if [[ -z "$RETOMAR" ]]; then
+  git -C "$REPO_DIR" worktree add -b "$BRANCH" "$WT" "origin/$BASE_BRANCH"
+  info "worktree $WT (branch $BRANCH)"
 
-# A spec aprovada entra na branch como primeiro commit.
-if ! cmp -s "$SPEC_ARG" "$WT/$SPEC_REL" 2>/dev/null; then
-  mkdir -p "$WT/$(dirname "$SPEC_REL")"
-  cp "$SPEC_ARG" "$WT/$SPEC_REL"
-  git_host add "$SPEC_REL"
-  git_host commit -m "spec: $NOME (aprovada por $APROVACAO)"
+  # A spec aprovada entra na branch como primeiro commit.
+  if ! cmp -s "$SPEC_ARG" "$WT/$SPEC_REL" 2>/dev/null; then
+    mkdir -p "$WT/$(dirname "$SPEC_REL")"
+    cp "$SPEC_ARG" "$WT/$SPEC_REL"
+    git_host add "$SPEC_REL"
+    git_host commit -m "spec: $NOME (aprovada por $APROVACAO)"
+  fi
+else
+  [[ -d "$WT" ]] || falha "worktree não encontrado: $WT"
+  [[ "$(git_host symbolic-ref --short HEAD)" == "$BRANCH" ]] || falha "$WT não está na branch $BRANCH"
+  cmp -s "$SPEC_ARG" "$WT/$SPEC_REL" \
+    || falha "a spec do worktree difere de $SPEC_REL do repositório; comece uma execução nova"
+  info "retomando $WT (branch $BRANCH)"
+  # A main pode ter andado; o CI exige a branch atualizada.
+  git_host merge --no-edit "origin/$BASE_BRANCH" \
+    || falha "não foi possível trazer a $BASE_BRANCH para a branch; resolva em $WT"
+  rm -f "$SAIDA/perguntas.md"
 fi
 BASE_SHA="$(git_host rev-parse "origin/$BASE_BRANCH")"
 
@@ -135,6 +160,8 @@ rodar_agente() {
   local -a cmd=(docker create
     --user "$(id -u):$(id -g)"
     --cap-drop ALL --security-opt no-new-privileges
+    # Sem swap: se passar do limite, o container falha em vez de travar a VM.
+    --memory "$MEMORIA" --memory-swap "$MEMORIA"
     -e "$AGENTE_CRED"
     -v "$WT:$WT"
     -v "$GIT_COMMON_DIR:$GIT_COMMON_DIR"
@@ -159,6 +186,9 @@ rodar_agente() {
   local status
   status="$(docker wait "$CID")"
   remover_container
+  if [[ "$status" == 137 ]]; then
+    falha "o agente passou do limite de memória ($MEMORIA). Retome com: $0 --retomar $BRANCH"
+  fi
   [[ "$status" == 0 ]] \
     || falha "o agente terminou com erro (código $status). Log: $SAIDA/agente.log  Worktree: $WT"
 }
@@ -173,7 +203,12 @@ conferir_saida_agente() {
 }
 
 info "rodando o agente (log em $SAIDA/agente.log)"
-rodar_agente "Implemente a spec acima seguindo a PARTE B."
+info "se parar no meio, continue com: $0 --retomar $BRANCH"
+if [[ -z "$RETOMAR" ]]; then
+  rodar_agente "Implemente a spec acima seguindo a PARTE B."
+else
+  rodar_agente "Uma execução anterior foi interrompida neste worktree. Veja 'git log origin/$BASE_BRANCH..HEAD' e 'git status', aproveite o que já está certo, conclua o que falta e siga o B4 e o B5."
+fi
 conferir_saida_agente
 [[ "$(git_host rev-list --count "$BASE_SHA..HEAD")" -gt 0 ]] || falha "nenhum commit novo; PR não aberto"
 
@@ -181,9 +216,15 @@ conferir_saida_agente
 git_push_bot
 TITULO="$(head -1 "$SAIDA/titulo.txt" 2>/dev/null || true)"
 [[ -n "$TITULO" ]] || TITULO="fabrica: $NOME"
-PR_URL="$(gh_bot pr create --repo "$FABRICA_REPO" --base "$BASE_BRANCH" --head "$BRANCH" \
-  --title "$TITULO" --body-file "$SAIDA/pr.md")"
-info "PR aberto: $PR_URL"
+PR_URL="$(gh_bot pr list --repo "$FABRICA_REPO" --head "$BRANCH" --state open --json url --jq '.[0].url // ""')"
+if [[ -n "$PR_URL" ]]; then
+  gh_bot pr edit "$PR_URL" --repo "$FABRICA_REPO" --body-file "$SAIDA/pr.md" >/dev/null
+  info "PR atualizado: $PR_URL"
+else
+  PR_URL="$(gh_bot pr create --repo "$FABRICA_REPO" --base "$BASE_BRANCH" --head "$BRANCH" \
+    --title "$TITULO" --body-file "$SAIDA/pr.md")"
+  info "PR aberto: $PR_URL"
+fi
 
 # ------------------------------------------------- 5. CI, até 2 correções
 esperar_ci() {
