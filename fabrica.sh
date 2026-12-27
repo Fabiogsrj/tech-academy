@@ -35,6 +35,11 @@ else
   falha "defina CLAUDE_CODE_OAUTH_TOKEN (gere com 'claude setup-token') ou ANTHROPIC_API_KEY"
 fi
 [[ -n "${FABRICA_BOT_TOKEN:-}" ]] || falha "defina FABRICA_BOT_TOKEN (PAT da conta bot)"
+# Token copiado em duas linhas costuma chegar com espaço, e o erro que aparece
+# depois ("Not logged in") não diz isso.
+for var in "$AGENTE_CRED" FABRICA_BOT_TOKEN; do
+  [[ "${!var}" != *[[:space:]]* ]] || falha "$var contém espaço ou quebra de linha; copie o token de novo"
+done
 command -v docker >/dev/null || falha "docker não encontrado"
 command -v gh >/dev/null || falha "gh não encontrado"
 
