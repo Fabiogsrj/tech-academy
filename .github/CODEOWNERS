@@ -13,6 +13,8 @@
 /package-lock.json      @Fabiogsrj
 /.nvmrc                 @Fabiogsrj
 /scripts/               @Fabiogsrj
+# Imagem de render e vozes
+/render/                @Fabiogsrj
 # Fábrica e agente
 /fabrica.sh             @Fabiogsrj
 /agente/                @Fabiogsrj

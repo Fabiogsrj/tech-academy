@@ -15,15 +15,24 @@
     "gates": "npm run typecheck && npm test && npm run complexidade && npm run mutacao && npm run duplicacao"
   },
   "devDependencies": {
+    "@remotion/cli": "4.0.551",
     "@stryker-mutator/core": "10.2.0",
     "@stryker-mutator/typescript-checker": "10.2.0",
     "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "jscpd": "5.4.4",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
   }
 }
