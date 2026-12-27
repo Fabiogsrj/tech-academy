@@ -165,7 +165,8 @@ rodar_agente() {
   local -a cmd=(docker create
     --user "$(id -u):$(id -g)"
     --cap-drop ALL --security-opt no-new-privileges
-    # Sem swap: se passar do limite, o container falha em vez de travar a VM.
+    # Se passar do limite, o container falha em vez de travar a VM. (O WSL não
+    # limita swap: o Docker avisa e aplica só o limite de memória.)
     --memory "$MEMORIA" --memory-swap "$MEMORIA"
     -e "$AGENTE_CRED"
     -v "$WT:$WT"
