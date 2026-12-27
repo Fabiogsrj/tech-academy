@@ -1,0 +1,72 @@
+import { contarPalavras } from "./texto.js";
+
+export const LIMITE_TITULO = 100;
+export const LIMITE_PALAVRAS = 150;
+
+export type Estado = "rascunho" | "aprovado" | "arquivado";
+
+export interface DadosRoteiro {
+  titulo: string;
+  texto: string;
+  fonte?: string;
+}
+
+export interface Roteiro extends DadosRoteiro {
+  id: string;
+  estado: Estado;
+}
+
+export class ErroDeRoteiro extends Error {}
+
+export function novoRoteiro(id: string, dados: DadosRoteiro): Roteiro {
+  return { id, ...validar(dados), estado: "rascunho" };
+}
+
+export function editarRoteiro(roteiro: Roteiro, dados: DadosRoteiro): Roteiro {
+  recusarArquivado(roteiro);
+  const novos = validar(dados);
+  const mudou = novos.titulo !== roteiro.titulo || novos.texto !== roteiro.texto;
+  return { id: roteiro.id, ...novos, estado: mudou ? "rascunho" : roteiro.estado };
+}
+
+export function aprovarRoteiro(roteiro: Roteiro): Roteiro {
+  recusarArquivado(roteiro);
+  const total = contarPalavras(roteiro.texto);
+  if (total > LIMITE_PALAVRAS) {
+    throw new ErroDeRoteiro(`o texto tem ${total} palavras; o limite é ${LIMITE_PALAVRAS}`);
+  }
+  return { ...roteiro, estado: "aprovado" };
+}
+
+export function arquivarRoteiro(roteiro: Roteiro): Roteiro {
+  if (roteiro.estado === "arquivado") {
+    throw new ErroDeRoteiro("o roteiro já está arquivado");
+  }
+  return { ...roteiro, estado: "arquivado" };
+}
+
+export function desarquivarRoteiro(roteiro: Roteiro): Roteiro {
+  if (roteiro.estado !== "arquivado") {
+    throw new ErroDeRoteiro("o roteiro não está arquivado");
+  }
+  return { ...roteiro, estado: "rascunho" };
+}
+
+function recusarArquivado(roteiro: Roteiro): void {
+  if (roteiro.estado === "arquivado") {
+    throw new ErroDeRoteiro("o roteiro está arquivado; desarquive antes");
+  }
+}
+
+function validar({ titulo, texto, fonte }: DadosRoteiro): DadosRoteiro {
+  const dados: DadosRoteiro = { titulo: titulo.trim(), texto: texto.trim() };
+  if (dados.titulo === "") throw new ErroDeRoteiro("o título é obrigatório");
+  if (dados.texto === "") throw new ErroDeRoteiro("o texto é obrigatório");
+  // Conta por código Unicode: um emoji vale um caractere, não dois.
+  if ([...dados.titulo].length > LIMITE_TITULO) {
+    throw new ErroDeRoteiro(`o título passa de ${LIMITE_TITULO} caracteres`);
+  }
+  const link = fonte?.trim();
+  if (link) dados.fonte = link;
+  return dados;
+}
