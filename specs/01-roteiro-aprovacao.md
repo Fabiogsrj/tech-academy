@@ -39,4 +39,4 @@ Fora de escopo
 Pare e pergunte antes de
   Mudar o formato dos arquivos gravados em dados/ depois de existir roteiro real.
 
-Aprovado por:
+Aprovado por: Fabiogsrj 26/12 

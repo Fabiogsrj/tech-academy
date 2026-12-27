@@ -39,4 +39,4 @@ Fora de escopo
 Pare e pergunte antes de
   Expor o sistema fora do próprio computador ou mudar o formato de dados/.
 
-Aprovado por:
+Aprovado por: Fabiogsrj 26/12
