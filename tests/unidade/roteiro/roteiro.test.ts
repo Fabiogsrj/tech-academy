@@ -5,6 +5,7 @@ import {
   desarquivarRoteiro,
   editarRoteiro,
   ErroDeRoteiro,
+  motivoParaNaoAprovar,
   novoRoteiro,
 } from "../../../src/roteiro/roteiro.js";
 
@@ -67,5 +68,19 @@ describe("mudanças de estado", () => {
   });
   it.each([rascunho, aprovado])("não desarquiva um $estado", (roteiro) => {
     expect(() => desarquivarRoteiro(roteiro)).toThrow("não está arquivado");
+  });
+});
+
+describe("motivoParaNaoAprovar", () => {
+  const roteiro = novoRoteiro("1", { titulo: "T", texto: "Texto." });
+
+  it("não há motivo para um rascunho dentro do limite", () => {
+    expect(motivoParaNaoAprovar(roteiro)).toBeUndefined();
+  });
+
+  it("explica o arquivado e o texto longo", () => {
+    expect(motivoParaNaoAprovar(arquivarRoteiro(roteiro))).toContain("arquivado");
+    const longo = { ...roteiro, texto: Array(151).fill("a").join(" ") };
+    expect(motivoParaNaoAprovar(longo)).toBe("o texto tem 151 palavras; o limite é 150");
   });
 });
