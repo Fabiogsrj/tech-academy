@@ -8,7 +8,8 @@ Regras
   R2. A voz é escolhida por vídeo, entre as instaladas.
   R3. Cada frase é narrada separadamente, na ordem do roteiro.
   R4. A legenda aparece em blocos de até 5 palavras; o tempo da frase é
-      dividido entre os blocos em proporção ao número de letras.
+      dividido entre os blocos em proporção ao número de letras e algarismos
+      (sinais e pontuação não contam).
   R5. O dicionário "escrito → como falar" vale para a voz, por palavra inteira,
       sem diferenciar maiúsculas; a legenda mantém a grafia do roteiro.
   R6. Áudio total acima de 60 s é recusado, informando a duração real.
@@ -22,6 +23,11 @@ Critérios de aceitação
   R3. QUANDO há 3 frases, DEVE gerar 3 trechos em ordem.    Origem: derivado de R3
   R4. QUANDO a frase tem 12 palavras, DEVE gerar blocos de 5, 5 e 2, sem
       intervalo nem sobreposição, somando a duração da frase.
+                                                            Origem: suposição do agente
+  R4. QUANDO um bloco é só "2026.", DEVE receber tempo pelo peso 4.
+                                                            Origem: pessoa
+  R4. QUANDO a frase não tem letra nem algarismo, o único bloco DEVE ficar com
+      o tempo todo dela.
                                                             Origem: suposição do agente
   R5. QUANDO "API" está no dicionário como "a pê i", DEVE falar assim e
       legendar "API".                                       Origem: derivado de R5
