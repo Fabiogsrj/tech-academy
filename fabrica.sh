@@ -123,11 +123,16 @@ BASE_SHA="$(git_host rev-parse "origin/$BASE_BRANCH")"
 # A imagem base é pública: o build usa uma configuração temporária do Docker,
 # sem auxiliar de credenciais (que pode não funcionar, ex.: WSL sem libsecret).
 construir_imagem() {
-  local cfg host status=0
+  local cfg host buildx status=0
+  # O BuildKit (COPY --chmod) é um plugin, e o caminho dele pode vir da
+  # configuração do usuário (cliPluginsExtraDirs), que a temporária não tem.
+  buildx="$(docker info --format '{{range .ClientInfo.Plugins}}{{if eq .Name "buildx"}}{{.Path}}{{end}}{{end}}')"
+  [[ -n "$buildx" ]] || falha "plugin buildx do Docker não encontrado"
   host="${DOCKER_HOST:-$(docker context inspect -f '{{.Endpoints.docker.Host}}')}"
   cfg="$(mktemp -d)"
   echo '{"auths":{"https://index.docker.io/v1/":{}}}' > "$cfg/config.json"
-  if [[ -d "$HOME/.docker/cli-plugins" ]]; then ln -s "$HOME/.docker/cli-plugins" "$cfg/cli-plugins"; fi
+  mkdir "$cfg/cli-plugins"
+  ln -s "$buildx" "$cfg/cli-plugins/docker-buildx"
   DOCKER_CONFIG="$cfg" DOCKER_HOST="$host" docker build -q -t "$IMAGEM" "$REPO_DIR/agente" >/dev/null || status=$?
   rm -rf "$cfg"
   return "$status"
