@@ -40,4 +40,4 @@ Pare e pergunte antes de
   Trocar o programa de voz, adicionar voz sem licença conferida ou mudar o
   formato de dados/.
 
-Aprovado por:
+Aprovado por: Fabiogsrj 27/12

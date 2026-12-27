@@ -40,4 +40,4 @@ Fora de escopo
 Pare e pergunte antes de
   Apagar arquivo sem pedido da pessoa ou mudar o formato de dados/.
 
-Aprovado por:
+Aprovado por: Fabiogsrj 27/12

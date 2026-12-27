@@ -42,4 +42,4 @@ Pare e pergunte antes de
   Trocar a ferramenta de animação ou usar imagem, fonte ou ícone sem licença
   que permita uso no YouTube.
 
-Aprovado por:
+Aprovado por: Fabiogsrj 27/12
