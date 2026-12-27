@@ -95,6 +95,9 @@ Reaproveita o worktree e os commits, traz a main para a branch e pede ao agente
 para concluir. O script mostra esse comando no começo de cada execução.
 A aprovação é lida da spec do repositório.
 
+Se o agente parou com perguntas, atualize a spec por PR, faça o merge, rode
+`git pull` e retome.
+
 ### Memória
 O container do agente é limitado a 2500 MB (`FABRICA_MEMORIA` para
 mudar; no WSL o swap não é limitado), e a mutação usa 2 processos (`concurrency` no `stryker.config.json`).

@@ -109,12 +109,14 @@ if [[ -z "$RETOMAR" ]]; then
 else
   [[ -d "$WT" ]] || falha "worktree não encontrado: $WT"
   [[ "$(git_host symbolic-ref --short HEAD)" == "$BRANCH" ]] || falha "$WT não está na branch $BRANCH"
-  cmp -s "$SPEC_ARG" "$WT/$SPEC_REL" \
-    || falha "a spec do worktree difere de $SPEC_REL do repositório; comece uma execução nova"
   info "retomando $WT (branch $BRANCH)"
   # A main pode ter andado; o CI exige a branch atualizada.
   git_host merge --no-edit "origin/$BASE_BRANCH" \
     || falha "não foi possível trazer a $BASE_BRANCH para a branch; resolva em $WT"
+  # Depois do merge, para que uma spec corrigida na main chegue à branch.
+  # Uma alteração feita pelo agente continua sendo recusada.
+  cmp -s "$SPEC_ARG" "$WT/$SPEC_REL" \
+    || falha "a spec do worktree difere de $SPEC_REL do repositório; comece uma execução nova"
   rm -f "$SAIDA/perguntas.md"
 fi
 BASE_SHA="$(git_host rev-parse "origin/$BASE_BRANCH")"
