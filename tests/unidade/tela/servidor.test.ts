@@ -95,12 +95,32 @@ describe("servidor da tela", () => {
     expect(roteiros.buscar(id).estado).toBe("rascunho");
   });
 
+  it("abre e altera o roteiro pedido, não o primeiro", async () => {
+    criar("Primeiro");
+    const { id } = criar("Segundo");
+    const { corpo } = await ver(`/roteiros/${id}`);
+    expect(corpo).toContain("<h1>Editar roteiro</h1>");
+    expect(corpo).toContain(`action="/roteiros/${id}"`);
+    expect(corpo).toContain('value="Segundo"');
+    expect((await ver("/roteiros/inexistente")).status).toBe(404);
+  });
+
+  it("volta para a página inicial depois de aprovar e de desarquivar", async () => {
+    const { id } = criar();
+    const revisao = (await ver(`/roteiros/${id}/revisao`)).corpo;
+    const versao = /name="versao" value="([^"]+)"/.exec(revisao)![1]!;
+    expect((await enviar(`/roteiros/${id}/aprovar`, { versao })).destino).toBe("/");
+    roteiros.arquivar(id);
+    expect((await enviar(`/roteiros/${id}/desarquivar`)).destino).toBe("/");
+  });
+
   it("mostra o formulário vazio para um roteiro novo", async () => {
     const { status, corpo } = await ver("/roteiros/novo");
     expect(status).toBe(200);
     expect(corpo).toContain("<h1>Novo roteiro</h1>");
     expect(corpo).toContain('action="/roteiros"');
     expect(corpo).toContain("0 palavras");
+    expect(corpo).toContain('name="titulo" value=""');
   });
 
   it.each(["/nada", "/roteiros/inexistente", "/x/roteiros/1", "/roteiros/novo/x/y"])(
