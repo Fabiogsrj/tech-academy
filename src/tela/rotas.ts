@@ -1,5 +1,6 @@
 import { ErroDeRoteiro, type DadosRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import type { Roteiros } from "../roteiro/roteiros.js";
+import type { Estudio } from "../video/estudio.js";
 import { contagem } from "./contagem.js";
 import {
   aprovarRevisado,
@@ -10,16 +11,18 @@ import {
 import {
   PaginaArquivado,
   PaginaArquivados,
-  PaginaErro,
   PaginaFormulario,
   PaginaInicial,
   PaginaRevisao,
 } from "./paginas.js";
-import { pagina, redirecionar, type Resposta } from "./respostas.js";
+import { naoEncontrada, pagina, redirecionar, type Resposta } from "./respostas.js";
+import { pedirVideo, responderVideo, videosDoRoteiro } from "./rotasDeVideo.js";
 
-interface Pedido {
+export interface Pedido {
   roteiros: Roteiros;
+  estudio: Estudio;
   campos: URLSearchParams;
+  intervalo?: string;
 }
 
 // Só erros de regra viram mensagem na tela; o resto (disco, arquivo corrompido)
@@ -107,15 +110,15 @@ const DE_UM_ROTEIRO: Partial<Record<string, (pedido: Pedido, roteiro: Roteiro) =
     mudarEstado(pedido, () => pedido.roteiros.arquivar(id), "/"),
   "POST /desarquivar": (pedido, { id }) =>
     mudarEstado(pedido, () => pedido.roteiros.desarquivar(id), "/"),
+  "GET /videos": (pedido, roteiro) => videosDoRoteiro(pedido, roteiro),
+  "POST /videos": pedirVideo,
 };
-
-function naoEncontrada(): Resposta {
-  return pagina(PaginaErro, { mensagem: "página não encontrada" }, 404);
-}
 
 export function responder(pedido: Pedido, metodo: string, caminho: string): Resposta {
   const geral = GERAIS[`${metodo} ${caminho}`];
   if (geral) return geral(pedido);
+  const deVideo = responderVideo(pedido, metodo, caminho);
+  if (deVideo) return deVideo;
 
   const partes = /^\/roteiros\/([^/]+)(\/[a-z]+)?$/.exec(caminho);
   if (!partes) return naoEncontrada();
