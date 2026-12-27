@@ -102,6 +102,12 @@ describe("Motor de tecnologia (aceitação)", () => {
     expect(cenaNo(plano, 30).codigo).toBeUndefined();
   });
 
+  it("R5. QUANDO o código tem ponto seguido de espaço, DEVE mantê-lo inteiro na mesma frase", async () => {
+    const plano = await planoDe("Rode `git add . && git commit` agora.", 3);
+    expect(falado).toEqual(["Rode git add . && git commit agora."]);
+    expect(linhas(cenaNo(plano, 60).codigo)).toEqual(["git add . && git commit"]);
+  });
+
   it("R6. QUANDO o código passa de 60 caracteres, DEVE quebrar em linhas", async () => {
     const codigo = "docker run --rm --volume dados:/app/dados --publish 3000:3000 tech-academy";
     const plano = await planoDe(`Rode \`${codigo}\`.`, 4);
