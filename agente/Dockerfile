@@ -11,7 +11,9 @@ RUN apt-get update \
  && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && npm cache clean --force
 
-COPY --chmod=0444 resumo.mjs /opt/fabrica/resumo.mjs
+# 0755: o BuildKit aplica o modo também à pasta criada; sem "x" o usuário node
+# não consegue abrir o arquivo.
+COPY --chmod=0755 resumo.mjs /opt/fabrica/resumo.mjs
 
 ENV HOME=/tmp/agente \
     GIT_AUTHOR_NAME="fabrica-agente" \
