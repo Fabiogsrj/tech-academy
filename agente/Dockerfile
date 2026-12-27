@@ -6,7 +6,7 @@ FROM node:24.24.0-bookworm-slim
 ARG CLAUDE_CODE_VERSION=2.1.358
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates bash \
+ && apt-get install -y --no-install-recommends git ca-certificates bash procps \
  && rm -rf /var/lib/apt/lists/* \
  && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && npm cache clean --force
