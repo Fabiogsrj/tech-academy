@@ -78,7 +78,7 @@ host com `core.hooksPath=/dev/null`, para o agente não conseguir executar
 código no host.
 
 Saídas de cada execução ficam em `../tech-academy-worktrees/.saida/<branch>/`
-(prompt, log do agente, `pr.md`, `perguntas.md`, `ci-falha.log`). Se o agente
+(prompt, `agente.log` legível, `agente.jsonl` completo, `pr.md`, `perguntas.md`, `ci-falha.log`). Se o agente
 parar com perguntas, o script mostra as perguntas e não abre PR.
 
 Opcionais: `FABRICA_MODEL` (modelo do agente), `FABRICA_TIMEOUT` (ex.: `2h`),

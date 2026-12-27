@@ -11,6 +11,8 @@ RUN apt-get update \
  && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && npm cache clean --force
 
+COPY --chmod=0444 resumo.mjs /opt/fabrica/resumo.mjs
+
 ENV HOME=/tmp/agente \
     GIT_AUTHOR_NAME="fabrica-agente" \
     GIT_AUTHOR_EMAIL="fabrica-agente@users.noreply.github.com" \

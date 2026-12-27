@@ -137,10 +137,10 @@ rodar_agente() {
     -v "$GIT_COMMON_DIR/hooks:$GIT_COMMON_DIR/hooks:ro"
     -v "$SAIDA:/fabrica-saida"
     -w "$WT"
-    --entrypoint sh
+    --entrypoint bash
     "$IMAGEM"
-    -c 'exec claude "$@" < /fabrica-saida/prompt.md' claude
-    -p --dangerously-skip-permissions --output-format text)
+    -o pipefail -c 'claude "$@" < /fabrica-saida/prompt.md | tee -a /fabrica-saida/agente.jsonl | node /opt/fabrica/resumo.mjs' claude
+    -p --dangerously-skip-permissions --output-format stream-json --verbose)
   if [[ -n "${FABRICA_MODEL:-}" ]]; then cmd+=(--model "$FABRICA_MODEL"); fi
 
   CID="$("${cmd[@]}")"
