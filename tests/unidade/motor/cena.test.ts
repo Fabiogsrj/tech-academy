@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { cenaNo } from "../../../src/motor/tecnologia/cena.js";
+import { planejar, type Plano } from "../../../src/motor/tecnologia/plano.js";
+import type { Narracao, Trecho } from "../../../src/narracao/narrar.js";
+
+const trecho = (frase: string, inicio: number, fim: number): Trecho => ({
+  frase,
+  legendas: [frase],
+  blocos: [{ texto: frase, inicio, fim }],
+  audio: `/n/${inicio}.wav`,
+  inicio,
+  duracao: fim - inicio,
+});
+
+const narracao = (duracao: number, ...trechos: Trecho[]): Narracao => ({
+  voz: "voz-a",
+  duracao,
+  trechos,
+});
+
+describe("plano", () => {
+  it("arredonda os quadros para cima, sem cortar o áudio nem criar quadro por sobra de conta", () => {
+    expect(planejar("T", narracao(1.01)).quadros).toBe(31);
+    expect(planejar("T", narracao(0.1 + 0.2)).quadros).toBe(9);
+  });
+
+  it("põe cada áudio no quadro em que a frase começa", () => {
+    const plano = planejar("T", narracao(4, trecho("Um.", 0, 1.5), trecho("Dois.", 1.5, 4)));
+    expect(plano.audios).toEqual([
+      { origem: "/n/0.wav", arquivo: "frase-1.wav", de: 0 },
+      { origem: "/n/1.5.wav", arquivo: "frase-2.wav", de: 45 },
+    ]);
+  });
+
+  it("encurta o título num vídeo de menos de 2 s", () => {
+    expect(planejar("T", narracao(1)).titulo).toMatchObject({ de: 0, ate: 30 });
+  });
+});
+
+describe("cena", () => {
+  const texto = (plano: Plano, quadro: number) =>
+    cenaNo(plano, quadro).titulo!.blocos.flat();
+
+  it("digita o título aos poucos, com o cursor onde está digitando", () => {
+    // "abcdefghij klmnopqrst" tem 21 letras; a digitação leva 30 quadros.
+    const plano = planejar("abcdefghij klmnopqrst", narracao(5));
+    expect(texto(plano, 0)).toEqual([
+      { digitado: "a", resto: "bcdefghij", cursor: true },
+      { digitado: "", resto: "klmnopqrst", cursor: false },
+    ]);
+    expect(texto(plano, 19)).toEqual([
+      { digitado: "abcdefghij", resto: "", cursor: false },
+      { digitado: "klmn", resto: "opqrst", cursor: true },
+    ]);
+    expect(texto(plano, 29)).toEqual([
+      { digitado: "abcdefghij", resto: "", cursor: false },
+      { digitado: "klmnopqrst", resto: "", cursor: true },
+    ]);
+    expect(texto(plano, 45)).toEqual(texto(plano, 29));
+  });
+
+  it("termina de digitar na primeira metade de um texto curto", () => {
+    const plano = planejar("T", narracao(3, trecho("abcdefgh", 1, 1.4)));
+    const legenda = (quadro: number) => cenaNo(plano, quadro).legenda!.blocos[0]![0]!;
+    expect(legenda(30).digitado).toBe("ab");
+    expect(legenda(35).digitado).toBe("abcdefgh");
+  });
+
+  it("mostra um elemento que dura um quadro só já completo", () => {
+    const plano = planejar("T", narracao(3, trecho("Oi.", 1, 1 + 1 / 30)));
+    expect(cenaNo(plano, 30).legenda!.blocos[0]![0]!.digitado).toBe("Oi.");
+  });
+
+  it("não parte um emoji ao digitar", () => {
+    const plano = planejar("🚀🚀", narracao(5));
+    expect(texto(plano, 0)[0]!.digitado).toBe("🚀");
+  });
+
+  it("mostra os vários códigos da frase, cada um no seu bloco", () => {
+    const plano = planejar("T", narracao(3, trecho("`a` e `b`", 0, 3)));
+    expect(cenaNo(plano, 89).codigo!.blocos).toEqual([
+      [{ digitado: "a", resto: "", cursor: false }],
+      [{ digitado: "b", resto: "", cursor: true }],
+    ]);
+  });
+});

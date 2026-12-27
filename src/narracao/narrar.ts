@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { semCrases } from "../roteiro/codigo.js";
 import { ErroDeRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import { dividirFrases } from "../roteiro/texto.js";
 import { emBlocos, temporizar, type Bloco } from "./legendas.js";
@@ -55,14 +56,16 @@ export async function narrar(roteiro: Roteiro, pedido: Pedido): Promise<Narracao
   let duracao = 0;
   for (const [indice, frase] of dividirFrases(roteiro.texto).entries()) {
     const audio = join(destino, `frase-${indice + 1}.wav`);
-    await sintetizar(modelo, aplicarPronuncia(frase, dicionario), audio);
+    // As crases marcam código para o vídeo: não são faladas nem legendadas.
+    const semMarcas = semCrases(frase);
+    await sintetizar(modelo, aplicarPronuncia(semMarcas, dicionario), audio);
     const lido = lerAudio(audio);
     // Todos os trechos vêm da mesma voz, logo têm a mesma taxa.
     const inicio = bytes / lido.bytesPorSegundo;
     bytes += lido.bytes;
     duracao = bytes / lido.bytesPorSegundo;
     const doTrecho = lido.bytes / lido.bytesPorSegundo;
-    const legendas = emBlocos(frase);
+    const legendas = emBlocos(semMarcas);
     const blocos = temporizar(legendas, inicio, duracao);
     trechos.push({ frase, legendas, blocos, audio, inicio, duracao: doTrecho });
   }

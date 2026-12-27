@@ -15,6 +15,15 @@ describe("dividirFrases", () => {
   it("não corta em pontuação sem espaço depois", () => {
     expect(dividirFrases("Use Node.js agora")).toEqual(["Use Node.js agora"]);
   });
+  it("não corta dentro de um código entre crases", () => {
+    expect(dividirFrases("Rode `cd . && ls`. Pronto.")).toEqual(["Rode `cd . && ls`.", "Pronto."]);
+    expect(dividirFrases("`echo Oi! Tchau? Fim`? Viu?")).toEqual(["`echo Oi! Tchau? Fim`?", "Viu?"]);
+  });
+  it("corta normalmente perto de crases sem par", () => {
+    expect(dividirFrases("Use a ` crase. Rode `ls`.")).toEqual(["Use a ` crase.", "Rode `ls`."]);
+    expect(dividirFrases("A crase é `. Outra é ` também.")).toEqual(["A crase é `.", "Outra é ` também."]);
+    expect(dividirFrases("abre `a.\nb` fecha")).toEqual(["abre `a.", "b` fecha"]);
+  });
 });
 
 describe("contarPalavras", () => {
