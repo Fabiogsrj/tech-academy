@@ -18,6 +18,8 @@ export interface Roteiro extends DadosRoteiro {
 
 export class ErroDeRoteiro extends Error {}
 
+const ARQUIVADO = "o roteiro está arquivado; desarquive antes";
+
 export function novoRoteiro(id: string, dados: DadosRoteiro): Roteiro {
   return { id, ...validar(dados), estado: "rascunho" };
 }
@@ -30,12 +32,18 @@ export function editarRoteiro(roteiro: Roteiro, dados: DadosRoteiro): Roteiro {
 }
 
 export function aprovarRoteiro(roteiro: Roteiro): Roteiro {
-  recusarArquivado(roteiro);
-  const total = contarPalavras(roteiro.texto);
-  if (total > LIMITE_PALAVRAS) {
-    throw new ErroDeRoteiro(`o texto tem ${total} palavras; o limite é ${LIMITE_PALAVRAS}`);
-  }
+  const motivo = motivoParaNaoAprovar(roteiro);
+  if (motivo) throw new ErroDeRoteiro(motivo);
   return { ...roteiro, estado: "aprovado" };
+}
+
+export function motivoParaNaoAprovar({ estado, texto }: Roteiro): string | undefined {
+  if (estado === "arquivado") return ARQUIVADO;
+  const total = contarPalavras(texto);
+  if (total > LIMITE_PALAVRAS) {
+    return `o texto tem ${total} palavras; o limite é ${LIMITE_PALAVRAS}`;
+  }
+  return undefined;
 }
 
 export function arquivarRoteiro(roteiro: Roteiro): Roteiro {
@@ -54,7 +62,7 @@ export function desarquivarRoteiro(roteiro: Roteiro): Roteiro {
 
 function recusarArquivado(roteiro: Roteiro): void {
   if (roteiro.estado === "arquivado") {
-    throw new ErroDeRoteiro("o roteiro está arquivado; desarquive antes");
+    throw new ErroDeRoteiro(ARQUIVADO);
   }
 }
 

@@ -7,6 +7,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "tela": "tsc -p tsconfig.tela.json && node dist/tela/principal.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
     "complexidade": "eslint src --max-warnings 0",
@@ -21,6 +22,7 @@
     "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "jscpd": "5.4.4",
