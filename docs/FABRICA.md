@@ -88,6 +88,19 @@ Saídas de cada execução ficam em `../tech-academy-worktrees/.saida/<branch>/`
 (prompt, `agente.log` legível, `agente.jsonl` completo, `pr.md`, `perguntas.md`, `ci-falha.log`). Se o agente
 parar com perguntas, o script mostra as perguntas e não abre PR.
 
+### Retomar uma execução interrompida
+    ./fabrica.sh --retomar fabrica/<nome>-<data>-<hora>
+
+Reaproveita o worktree e os commits, traz a main para a branch e pede ao agente
+para concluir. O script mostra esse comando no começo de cada execução.
+A aprovação é lida da spec do repositório.
+
+### Memória
+O container do agente é limitado a 2500 MB, sem swap (`FABRICA_MEMORIA` para
+mudar), e a mutação usa 2 processos (`concurrency` no `stryker.config.json`).
+Sem esses limites, o Stryker abria um processo por núcleo e travava uma VM de
+WSL com 3,8 GB.
+
 Opcionais: `FABRICA_MODEL` (modelo do agente), `FABRICA_TIMEOUT` (ex.: `2h`),
 `FABRICA_REPO` (`owner/repo`, padrão: o remote `origin`).
 
