@@ -14,6 +14,27 @@ export const AREAS = {
   legenda: { x: 80, y: 1240, largura: 820, altura: 260, tamanhoMaximo: 60 },
 } satisfies Record<string, Area>;
 
+// O bloco visual (ícone em cima, texto embaixo) ocupa o mesmo lugar do código:
+// entre o título e a legenda.
+export const ICONE_SOZINHO = 360;
+export const ICONE_COM_TEXTO = 180;
+export const ESPACO_DO_BLOCO = 20;
+export const ESPACO_ENTRE_LADOS = 60;
+const TEXTO_DO_BLOCO = {
+  ...AREAS.codigo,
+  altura: AREAS.codigo.altura - ICONE_COM_TEXTO - ESPACO_DO_BLOCO,
+};
+export const TEXTOS_DO_BLOCO = {
+  "lado a lado": {
+    ...TEXTO_DO_BLOCO,
+    largura: (TEXTO_DO_BLOCO.largura - ESPACO_ENTRE_LADOS) / 2,
+    tamanhoMaximo: 72,
+  },
+  destaque: { ...TEXTO_DO_BLOCO, tamanhoMaximo: 120 },
+  lista: { ...TEXTO_DO_BLOCO, tamanhoMaximo: 56 },
+  nome: { ...TEXTO_DO_BLOCO, tamanhoMaximo: 80 },
+} satisfies Record<string, Area>;
+
 export const ALTURA_DA_LINHA = 1.35;
 export const RECUO_DO_CODIGO = 32;
 
@@ -63,17 +84,20 @@ function ajustar(
 const alturaDasLinhas = ({ tamanho, blocos }: Ajuste) =>
   blocos.flat().length * tamanho * ALTURA_DA_LINHA;
 
-export function ajustarTexto(texto: string, area: Area): Ajuste {
-  const maiorPalavra = maiorTrecho(texto.split(" "));
+// Vários textos, um embaixo do outro, todos com a mesma letra.
+export function ajustarItens(textos: string[], area: Area): Ajuste {
+  const maiorPalavra = maiorTrecho(textos.flatMap((texto) => texto.split(" ")));
   return ajustar(
     area.tamanhoMaximo,
-    (tamanho) => [quebrarEmLinhas(texto, colunasEm(area.largura, tamanho))],
+    (tamanho) => textos.map((texto) => quebrarEmLinhas(texto, colunasEm(area.largura, tamanho))),
     (ajuste) =>
       alturaDasLinhas(ajuste) <= area.altura &&
       (ajuste.tamanho <= MENOR_LETRA_SEM_CORTE ||
         maiorPalavra <= colunasEm(area.largura, ajuste.tamanho)),
   );
 }
+
+export const ajustarTexto = (texto: string, area: Area): Ajuste => ajustarItens([texto], area);
 
 // O código só quebra depois de 60 caracteres; é a letra que se adapta à largura.
 export function ajustarCodigos(codigos: string[]): Ajuste {

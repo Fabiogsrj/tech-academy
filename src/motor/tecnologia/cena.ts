@@ -1,4 +1,7 @@
-import { ALTURA, LARGURA, QUADROS_POR_SEGUNDO, type Momento, type Plano } from "./plano.js";
+import type { Forma } from "./icones.js";
+import type { Disposicao, Ilustracao } from "./ilustracao.js";
+import { ALTURA, LARGURA, QUADROS_POR_SEGUNDO } from "./formato.js";
+import type { Momento, Plano } from "./plano.js";
 
 const QUADROS_DE_DIGITACAO = 30;
 
@@ -14,9 +17,22 @@ export interface Elemento {
   blocos: Linha[][];
 }
 
+export interface Traco extends Forma {
+  // Quanto do traço já foi desenhado, de 0 a 1.
+  desenhado: number;
+}
+
+export interface Bloco {
+  icone: Traco[];
+  ladoDoIcone: number;
+  disposicao?: Disposicao;
+  textos: Elemento[];
+}
+
 export interface Cena {
   titulo?: Elemento;
   codigo?: Elemento;
+  bloco?: Bloco;
   legenda?: Elemento;
 }
 
@@ -30,22 +46,44 @@ export function metadados({ quadros }: Plano) {
 }
 
 export function cenaNo(plano: Plano, quadro: number): Cena {
+  const atual = <T extends { de: number; ate: number }>(momentos: T[]) =>
+    momentos.find((m) => quadro >= m.de && quadro < m.ate);
   const visivel = (momentos: Momento[]) => {
-    const momento = momentos.find((m) => quadro >= m.de && quadro < m.ate);
+    const momento = atual(momentos);
     return momento && digitar(momento, quadro);
   };
+  const ilustracao = atual(plano.ilustracoes);
   return {
     titulo: visivel([plano.titulo]),
     codigo: visivel(plano.codigos),
+    bloco: ilustracao && desenhar(ilustracao, quadro),
     legenda: visivel(plano.legendas),
   };
 }
 
-// Digita tudo em até 1 s, ou na primeira metade do tempo se for mais curto.
-function digitar({ de, ate, tamanho, blocos }: Momento, quadro: number): Elemento {
+// Fração já feita no quadro: tudo em até 1 s, ou na primeira metade do tempo se
+// for mais curto. Antes da hora, nada.
+function feito({ de, ate }: { de: number; ate: number }, quadro: number): number {
   const janela = Math.max(1, Math.min(Math.floor((ate - de) / 2), QUADROS_DE_DIGITACAO));
+  return Math.max(0, Math.min(quadro - de + 1, janela)) / janela;
+}
+
+// O ícone se desenha um traço depois do outro.
+function desenhar(ilustracao: Ilustracao, quadro: number): Bloco {
+  const { icone, ladoDoIcone, disposicao, textos } = ilustracao;
+  const tracos = feito(ilustracao, quadro) * icone.length;
+  return {
+    icone: icone.map((forma, i) => ({ ...forma, desenhado: Math.max(0, Math.min(tracos - i, 1)) })),
+    ladoDoIcone,
+    disposicao,
+    textos: textos.map((texto) => digitar(texto, quadro)),
+  };
+}
+
+function digitar(momento: Momento, quadro: number): Elemento {
+  const { tamanho, blocos } = momento;
   const total = [...blocos.flat().join("")].length;
-  let faltam = Math.ceil((total * Math.min(quadro - de + 1, janela)) / janela);
+  let faltam = Math.ceil(total * feito(momento, quadro));
   let comCursor: Linha | undefined;
 
   const digitados = blocos.map((linhas) =>
