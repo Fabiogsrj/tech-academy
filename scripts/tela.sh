@@ -9,6 +9,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 IMAGEM=tech-academy-render:latest
 NOME=tech-academy-tela
+# Rede própria: containers de outras redes não alcançam a tela, que tem acesso ao
+# canal do YouTube.
+REDE=tech-academy-tela
 PORTA="${PORTA:-3000}"
 MEMORIA="${MEMORIA:-2500m}"
 # Porta só de dentro do container, para onde o Docker publica.
@@ -38,6 +41,7 @@ compgen -G "vozes/*.onnx" >/dev/null || falha "nenhuma voz instalada; rode ./scr
 docker rm "$NOME" >/dev/null 2>&1 || true
 
 docker build -q -t "$IMAGEM" render >/dev/null
+docker network inspect "$REDE" >/dev/null 2>&1 || docker network create "$REDE" >/dev/null
 
 # O Remotion abre uma aba por metade dos núcleos; limitar os núcleos limita a memória.
 nucleos="$(nproc)"
@@ -56,7 +60,7 @@ net.createServer((fora) => {
 
 trap 'docker rm -f "$NOME" >/dev/null 2>&1 || true' EXIT
 # shellcheck disable=SC2016  # as variáveis são expandidas dentro do container
-docker create --name "$NOME" --init --user "$(id -u):$(id -g)" \
+docker create --name "$NOME" --init --user "$(id -u):$(id -g)" --network "$REDE" \
   --cap-drop ALL --security-opt no-new-privileges \
   --memory "$MEMORIA" --cpuset-cpus "0-$ultimo" \
   -p "127.0.0.1:$PORTA:$PONTE" -e PORTA="$PORTA" -e PONTE="$PONTE" -e PONTE_JS="$PONTE_JS" \

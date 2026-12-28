@@ -89,6 +89,9 @@ export function criarGoogle(buscar: typeof fetch) {
         refresh_token: renovacao,
       });
       if (resposta.ok) return ((await resposta.json()) as any).access_token;
+      // O código vem em "error"; a descrição às vezes é só "Bad Request".
+      const corpo: any = await resposta.clone().json().catch(() => undefined);
+      if (corpo?.error === "invalid_grant") throw new AutorizacaoRecusada();
       const motivo = await motivoDe(resposta);
       if (motivo.includes("invalid_grant") || /expired|revoked/i.test(motivo)) {
         throw new AutorizacaoRecusada();
