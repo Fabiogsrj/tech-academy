@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { semCrases } from "../roteiro/codigo.js";
 import { ErroDeRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import { dividirFrases } from "../roteiro/texto.js";
-import { emBlocos, temporizar, type Bloco } from "./legendas.js";
+import { emBlocos, emendar, temporizar, type Bloco } from "./legendas.js";
 import { sintetizadorPiper, type Sintetizar } from "./piper.js";
 import { aplicarPronuncia, type Dicionario } from "./pronuncia.js";
 import { listarVozes } from "./vozes.js";
@@ -62,15 +62,18 @@ export async function narrar(roteiro: Roteiro, pedido: Pedido): Promise<Narracao
     const lido = lerAudio(audio);
     // Todos os trechos vêm da mesma voz, logo têm a mesma taxa.
     const inicio = bytes / lido.bytesPorSegundo;
+    const falaDe = (bytes + lido.fala.de) / lido.bytesPorSegundo;
+    const falaAte = (bytes + lido.fala.ate) / lido.bytesPorSegundo;
     bytes += lido.bytes;
     duracao = bytes / lido.bytesPorSegundo;
     const doTrecho = lido.bytes / lido.bytesPorSegundo;
     const legendas = emBlocos(semMarcas);
-    const blocos = temporizar(legendas, inicio, duracao);
+    const blocos = temporizar(legendas, falaDe, falaAte);
     trechos.push({ frase, legendas, blocos, audio, inicio, duracao: doTrecho });
   }
   recusarLongo(duracao);
-  return { voz, duracao, trechos };
+  const emendados = emendar(trechos.map((trecho) => trecho.blocos), duracao);
+  return { voz, duracao, trechos: trechos.map((t, i) => ({ ...t, blocos: emendados[i]! })) };
 }
 
 function recusarLongo(duracao: number): void {
