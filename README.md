@@ -26,3 +26,8 @@ na máquina em que a tela roda, das vozes em
 `vozes/` (`./scripts/baixar-vozes.sh`), do programa `piper` no PATH e das
 bibliotecas do navegador do Remotion (a lista está em `render/Dockerfile`).
 Sem isso, o pedido aparece como **falhou**, com o motivo.
+
+## Ilustrações
+Cada frase ganha um ícone da [Lucide](https://lucide.dev) (`lucide-static`,
+licença ISC). A tabela "palavra → ícone" está em
+`src/motor/tecnologia/icones.json`.
