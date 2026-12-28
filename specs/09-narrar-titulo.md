@@ -17,6 +17,8 @@ Regras
 Critérios de aceitação
   R1. QUANDO o título é "Algoritmos de ordenação" e o texto tem 3 frases, DEVE
       narrar 4 trechos, o título primeiro.                  Origem: derivado de R1
+  R2. QUANDO o áudio do título tem silêncio nas pontas, DEVE contá-lo no tempo
+      em que o título fica na tela; o texto começa depois.  Origem: pessoa
   R2. QUANDO o título é falado em 1,5 s, DEVE mostrá-lo do quadro 0 ao 44.
                                                             Origem: derivado de R2
   R3. QUANDO o título está na tela, DEVE não haver legenda nem ícone.
@@ -29,6 +31,12 @@ Critérios de aceitação
                                                             Origem: suposição do agente
   R7. QUANDO o texto tem 150 palavras, DEVE permitir aprovar, qualquer que seja
       o título.                                             Origem: derivado de R7
+
+Testes de aceitação existentes
+  Autorizado alterar os das specs 4, 5, 6 e 8, só para refletir esta spec: o
+  título como primeiro trecho falado, os tempos, quadros e totais somando o
+  áudio dele, e o título na tela enquanto é falado. Cada teste continua
+  verificando o mesmo comportamento; nenhum é apagado nem desativado.
 
 Fora de escopo
   Vinheta, música, nome do canal, outra voz para o título, ligar ou desligar a
