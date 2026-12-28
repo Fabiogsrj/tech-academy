@@ -1,7 +1,7 @@
 // Ponto de entrada do pacote que o Remotion abre no navegador.
 import { Composition, registerRoot } from "remotion";
 import { metadados } from "../cena.js";
-import { PLANO_VAZIO } from "../plano.js";
+import { PLANO_VAZIO } from "../formato.js";
 import { COMPOSICAO } from "../composicao.js";
 import { Video } from "./Video.js";
 

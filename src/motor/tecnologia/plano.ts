@@ -1,10 +1,11 @@
 import type { Narracao, Trecho } from "../../narracao/narrar.js";
-import { codigosDe } from "../../roteiro/codigo.js";
+import { codigosDe, semCrases } from "../../roteiro/codigo.js";
+import { ilustrar, type Ilustracao } from "./ilustracao.js";
 import { ajustarCodigos, ajustarTexto, AREAS, type Ajuste } from "./layout.js";
 
-export const LARGURA = 1080;
-export const ALTURA = 1920;
-export const QUADROS_POR_SEGUNDO = 30;
+export * from "./formato.js";
+import { QUADROS_POR_SEGUNDO } from "./formato.js";
+
 export const SEGUNDOS_DE_TITULO = 2;
 
 // Algo na tela do quadro "de" até antes do quadro "ate".
@@ -19,19 +20,12 @@ export interface AudioDoPlano {
   de: number;
 }
 
-export const PLANO_VAZIO: Plano = {
-  quadros: 1,
-  titulo: { de: 0, ate: 0, tamanho: 1, blocos: [] },
-  codigos: [],
-  legendas: [],
-  audios: [],
-};
-
 // "type" e não "interface": o Remotion exige props compatíveis com Record.
 export type Plano = {
   quadros: number;
   titulo: Momento;
   codigos: Momento[];
+  ilustracoes: Ilustracao[];
   legendas: Momento[];
   audios: AudioDoPlano[];
 };
@@ -52,6 +46,7 @@ export function planejar(titulo: string, { duracao, trechos }: Narracao): Plano 
       ...ajustarTexto(titulo, AREAS.titulo),
     },
     codigos: trechos.flatMap(codigosDoTrecho),
+    ilustracoes: trechos.flatMap(ilustracaoDoTrecho),
     legendas: trechos.flatMap(legendasDoTrecho),
     audios: trechos.map((trecho, indice) => ({
       origem: trecho.audio,
@@ -65,6 +60,12 @@ function codigosDoTrecho({ frase, inicio, duracao }: Trecho): Momento[] {
   const codigos = codigosDe(frase);
   if (codigos.length === 0) return [];
   return [{ de: quadro(inicio), ate: quadro(inicio + duracao), ...ajustarCodigos(codigos) }];
+}
+
+// Frase com código mostra só o código.
+function ilustracaoDoTrecho({ frase, inicio, duracao }: Trecho): Ilustracao[] {
+  if (codigosDe(frase).length > 0) return [];
+  return [ilustrar(semCrases(frase), quadro(inicio), quadro(inicio + duracao))];
 }
 
 function legendasDoTrecho({ blocos }: Trecho): Momento[] {
