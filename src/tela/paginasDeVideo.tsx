@@ -10,6 +10,30 @@ interface Lista {
   erro?: string;
 }
 
+// Só abre a confirmação: nada é enviado aqui.
+function EnviarAoYouTube({ id }: { id: string }) {
+  return (
+    <form method="get" action={`/videos/${id}/youtube`}>
+      <button type="submit">Enviar ao YouTube</button>
+    </form>
+  );
+}
+
+function NoYouTube({ versao: { youtube, noStudio } }: { versao: Versao }) {
+  return (
+    <>
+      {youtube && <p>{`YouTube: ${youtube.estado}`}</p>}
+      {youtube?.motivo && <p className="erro">{youtube.motivo}</p>}
+      {youtube?.reconectar && <a href="/youtube">Conectar o canal</a>}
+      {noStudio.map((link) => (
+        <a key={link} href={link}>
+          Abrir no YouTube Studio
+        </a>
+      ))}
+    </>
+  );
+}
+
 function Versoes({ versoes }: { versoes: Versao[] }) {
   return (
     <>
@@ -32,6 +56,8 @@ function Versoes({ versoes }: { versoes: Versao[] }) {
             )}
             {v.falhou && <Botao acao={`/videos/${v.id}/tentar`} rotulo="Tentar de novo" />}
             {v.apagavel && <a href={`/videos/${v.id}/apagar`}>Apagar</a>}
+            {v.pronto && <EnviarAoYouTube id={v.id} />}
+            <NoYouTube versao={v} />
           </li>
         ))}
       </ul>
@@ -87,6 +113,7 @@ export function PaginaAssistir({ versao }: { versao: Versao }) {
         {versao.data} · voz {versao.voz}
       </p>
       <video controls src={`/videos/${versao.id}/arquivo`} />
+      <EnviarAoYouTube id={versao.id} />
       <p>
         <a href={`/videos/${versao.id}/baixar`}>Baixar</a>{" "}
         <a href={`/roteiros/${versao.roteiro}/videos`}>Voltar</a>

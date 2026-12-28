@@ -52,6 +52,7 @@ describe("estúdio de vídeos", () => {
     expect(estudio.listar()).toEqual([
       {
         id: pedido.id,
+        conteudo: { titulo: "T", texto: "Um." },
         roteiro,
         voz: "voz-b",
         pedidoEm: "2026-12-27T12:00:00.000Z",

@@ -1,6 +1,6 @@
 // O que as páginas de vídeo mostram.
 import type { Roteiro } from "../roteiro/roteiro.js";
-import type { Video } from "../video/videos.js";
+import type { Envio, Video } from "../video/videos.js";
 
 // Intervalo para a tela acompanhar a fila sem a pessoa recarregar.
 const SEGUNDOS_ENTRE_ATUALIZACOES = 5;
@@ -16,12 +16,17 @@ export interface Versao {
   pronto: boolean;
   falhou: boolean;
   apagavel: boolean;
+  youtube?: Envio;
+  // Um link por cópia já enviada.
+  noStudio: string[];
 }
 
 export function versaoDoVideo(video: Video, titulo: string): Versao {
   const { id, roteiro, voz, estado, motivo, pedidoEm } = video;
   const pronto = estado === "pronto";
   const falhou = estado === "falhou";
+  const envios = video.envios ?? [];
+  const youtube = envios.at(-1);
   return {
     id,
     roteiro,
@@ -31,14 +36,23 @@ export function versaoDoVideo(video: Video, titulo: string): Versao {
     motivo,
     pronto,
     falhou,
-    apagavel: pronto || falhou,
+    apagavel: (pronto || falhou) && youtube?.estado !== "enviando",
+    youtube,
+    noStudio: envios
+      .filter((e) => e.estado === "enviado")
+      .map((e) => `https://studio.youtube.com/video/${encodeURIComponent(e.youtubeId!)}/edit`),
     data: new Date(pedidoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "medium" }),
   };
 }
 
 export function listaDeVideos(videos: Video[], roteiros: Roteiro[]) {
   const titulos = new Map(roteiros.map((r) => [r.id, r.titulo]));
-  const andando = videos.some((v) => v.estado === "na fila" || v.estado === "gerando");
+  const andando = videos.some(
+    (v) =>
+      v.estado === "na fila" ||
+      v.estado === "gerando" ||
+      v.envios?.some((e) => e.estado === "enviando"),
+  );
   return {
     versoes: videos.map((v) => versaoDoVideo(v, titulos.get(v.roteiro) ?? v.roteiro)),
     atualizarEm: andando ? SEGUNDOS_ENTRE_ATUALIZACOES : undefined,

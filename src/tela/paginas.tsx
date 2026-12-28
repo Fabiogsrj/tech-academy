@@ -25,7 +25,7 @@ export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
         <nav>
           <a href="/">Roteiros</a> <a href="/arquivados">Arquivados</a>{" "}
           <a href="/roteiros/novo">Novo roteiro</a> <a href="/videos">Vídeos</a>{" "}
-          <a href="/pronuncia">Pronúncia</a>
+          <a href="/pronuncia">Pronúncia</a> <a href="/youtube">YouTube</a>
         </nav>
         <h1>{titulo}</h1>
         {erro && (
