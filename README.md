@@ -13,8 +13,11 @@ Remotion, então os vídeos funcionam. Sem Docker, `npm run tela` abre a tela,
 mas gerar vídeo exige os dois instalados na máquina.
 
 Compila para `dist/` e abre em <http://127.0.0.1:3000> (outra porta:
-`PORTA=4000 ./scripts/tela.sh`). Só aceita acesso do próprio computador. Os
-roteiros ficam em `dados/`.
+`PORTA=4000 ./scripts/tela.sh`). Só aceita acesso do próprio computador.
+
+Pelo `tela.sh`, roteiros e vídeos ficam fora do projeto, em
+`~/tech-academy-dados/` (`dados/` e `videos/`); `PASTA_DE_DADOS` escolhe outra.
+Com `npm run tela`, ficam em `dados/` e `videos/` do projeto.
 
 ## Vídeos
 Num roteiro aprovado, o link **Vídeos** pede uma versão com a voz escolhida. A
