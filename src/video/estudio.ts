@@ -42,14 +42,17 @@ export function criarEstudio(opcoes: Opcoes) {
   async function produzir(video: Video): Promise<void> {
     videos.atualizar({ ...video, estado: "gerando" });
     try {
+      const roteiro = roteiros.buscar(video.roteiro);
+      const { titulo, texto, fonte } = roteiro;
       await gerar({
-        roteiro: roteiros.buscar(video.roteiro),
+        roteiro,
         voz: video.voz,
         destino: caminhoDe(video.id),
         dicionario: dicionario.ler(),
         pastaDeVozes,
       });
-      videos.atualizar({ ...video, estado: "pronto" });
+      const conteudo = { titulo, texto, fonte };
+      videos.atualizar({ ...video, estado: "pronto", conteudo });
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : String(erro);
       videos.atualizar({ ...video, estado: "falhou", motivo });
@@ -76,6 +79,7 @@ export function criarEstudio(opcoes: Opcoes) {
   }
 
   return {
+    pasta,
     dicionario,
     caminhoDe,
     listar: videos.listar,
@@ -100,7 +104,10 @@ export function criarEstudio(opcoes: Opcoes) {
       return enfileirar({ ...video, estado: "na fila" });
     },
     apagar(id: string): void {
-      const { estado } = videos.buscar(id);
+      const { estado, envios } = videos.buscar(id);
+      if (envios?.some((e) => e.estado === "enviando")) {
+        throw new ErroDeVideo("não dá para apagar um vídeo sendo enviado ao YouTube");
+      }
       if (estado === "na fila" || estado === "gerando") {
         throw new ErroDeVideo("não dá para apagar um vídeo na fila ou sendo gerado");
       }

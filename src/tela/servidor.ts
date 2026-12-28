@@ -4,9 +4,11 @@ import { fileURLToPath } from "node:url";
 import type { Roteiros } from "../roteiro/roteiros.js";
 import { criarEstudio, type Estudio } from "../video/estudio.js";
 import { gerador } from "../video/gerar.js";
+import { criarYouTube, type YouTube } from "../youtube/youtube.js";
 import { estatico } from "./estaticos.js";
 import { texto, type Resposta } from "./respostas.js";
 import { responder } from "./rotas.js";
+import { responderYouTube } from "./rotasDoYouTube.js";
 import { CABECALHOS, pedidoPermitido } from "./seguranca.js";
 
 // Só a interface local: outros computadores da rede não conseguem conectar.
@@ -28,7 +30,7 @@ async function lerCorpo(pedido: IncomingMessage): Promise<string | undefined> {
 }
 
 async function atender(
-  { roteiros, estudio }: Sistema,
+  { roteiros, estudio, youtube }: Sistema,
   pastaScripts: string,
   pedido: IncomingMessage,
 ): Promise<Resposta> {
@@ -36,13 +38,20 @@ async function atender(
   if (!pedidoPermitido(metodo, pedido.headers, pedido.socket.localPort!)) {
     return texto("pedido recusado: só são aceitos acessos deste computador", 403);
   }
-  const caminho = pedido.url!.split("?")[0]!;
+  const [caminho = "", ...consulta] = pedido.url!.split("?");
   const arquivo = metodo === "GET" ? estatico(caminho, pastaScripts) : undefined;
   if (arquivo) return arquivo;
   const corpo = await lerCorpo(pedido);
   if (corpo === undefined) return texto("envio grande demais", 413);
   const campos = new URLSearchParams(corpo);
   const { range } = pedido.headers;
+  const origem = `http://127.0.0.1:${pedido.socket.localPort}`;
+  const doYouTube = responderYouTube(
+    { youtube, campos, consulta: new URLSearchParams(consulta.join("?")), origem },
+    metodo,
+    caminho,
+  );
+  if (doYouTube) return doYouTube;
   return responder({ roteiros, estudio, campos, intervalo: range }, metodo, caminho);
 }
 
@@ -56,6 +65,7 @@ function enviar(saida: ServerResponse, resposta: Resposta): void {
 interface Sistema {
   roteiros: Roteiros;
   estudio: Estudio;
+  youtube: YouTube;
 }
 
 const estudioPadrao = (roteiros: Roteiros) => criarEstudio({ roteiros, gerar: gerador() });
@@ -64,9 +74,10 @@ export function criarServidor(
   roteiros: Roteiros,
   pastaScripts = PASTA_COMPILADA,
   estudio = estudioPadrao(roteiros),
+  youtube = criarYouTube({ estudio }),
 ): Server {
   return createServer((pedido, saida) => {
-    atender({ roteiros, estudio }, pastaScripts, pedido)
+    atender({ roteiros, estudio, youtube }, pastaScripts, pedido)
       .catch((erro: unknown) => {
         console.error(erro);
         return texto("erro interno; veja o terminal", 500);
@@ -88,12 +99,14 @@ export async function iniciar(
   avisar: (mensagem: string) => void,
   // Sem padrão: retomar a fila altera dados/, e quem chama diz quais.
   estudio: Estudio,
+  youtube = criarYouTube({ estudio }),
 ): Promise<Server> {
-  const servidor = criarServidor(roteiros, PASTA_COMPILADA, estudio);
+  const servidor = criarServidor(roteiros, PASTA_COMPILADA, estudio, youtube);
   await escutar(servidor, porta);
   // Só depois de ocupar a porta: uma segunda cópia do sistema, na mesma porta,
   // não pode marcar como falho o vídeo que a primeira está gerando.
   estudio.retomar();
+  youtube.retomar();
   const { port } = servidor.address() as AddressInfo;
   avisar(`Roteiros em http://${ENDERECO}:${port} (Ctrl+C para sair)`);
   return servidor;

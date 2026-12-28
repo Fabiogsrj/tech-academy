@@ -5,6 +5,22 @@ import { gravarLista, lerLista } from "../arquivo/json.js";
 
 export type EstadoDoVideo = "na fila" | "gerando" | "pronto" | "falhou";
 
+// O título, o texto e a fonte com que o MP4 foi gerado.
+export interface Conteudo {
+  titulo: string;
+  texto: string;
+  fonte?: string;
+}
+
+// Cada vez que o vídeo foi mandado ao YouTube.
+export interface Envio {
+  estado: "enviando" | "enviado" | "falhou";
+  youtubeId?: string;
+  motivo?: string;
+  // Falhou porque o Google recusou a autorização.
+  reconectar?: boolean;
+}
+
 export interface Video {
   id: string;
   roteiro: string;
@@ -12,6 +28,8 @@ export interface Video {
   pedidoEm: string;
   estado: EstadoDoVideo;
   motivo?: string;
+  conteudo?: Conteudo;
+  envios?: Envio[];
 }
 
 export class ErroDeVideo extends Error {}
