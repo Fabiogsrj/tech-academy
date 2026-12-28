@@ -20,6 +20,8 @@ export interface Pedido {
 }
 
 export interface Trecho {
+  // O título é o primeiro trecho: falado, sem legenda nem bloco visual.
+  titulo?: true;
   frase: string;
   legendas: string[];
   // Cada legenda com o momento em que aparece e some, na linha do tempo da narração.
@@ -54,7 +56,8 @@ export async function narrar(roteiro: Roteiro, pedido: Pedido): Promise<Narracao
   // Soma bytes, não segundos: erro de ponto flutuante não pode recusar 60 s exatos.
   let bytes = 0;
   let duracao = 0;
-  for (const [indice, frase] of dividirFrases(roteiro.texto).entries()) {
+  const falas = [roteiro.titulo, ...dividirFrases(roteiro.texto)];
+  for (const [indice, frase] of falas.entries()) {
     const audio = join(destino, `frase-${indice + 1}.wav`);
     // As crases marcam código para o vídeo: não são faladas nem legendadas.
     const semMarcas = semCrases(frase);
@@ -67,9 +70,10 @@ export async function narrar(roteiro: Roteiro, pedido: Pedido): Promise<Narracao
     bytes += lido.bytes;
     duracao = bytes / lido.bytesPorSegundo;
     const doTrecho = lido.bytes / lido.bytesPorSegundo;
-    const legendas = emBlocos(semMarcas);
+    const marca = indice === 0 ? ({ titulo: true } as const) : {};
+    const legendas = marca.titulo ? [] : emBlocos(semMarcas);
     const blocos = temporizar(legendas, falaDe, falaAte);
-    trechos.push({ frase, legendas, blocos, audio, inicio, duracao: doTrecho });
+    trechos.push({ ...marca, frase, legendas, blocos, audio, inicio, duracao: doTrecho });
   }
   recusarLongo(duracao);
   const emendados = emendar(trechos.map((trecho) => trecho.blocos), duracao);

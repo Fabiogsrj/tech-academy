@@ -147,7 +147,8 @@ describe("Geração do vídeo pela tela (aceitação)", () => {
   });
 
   it("R4. QUANDO o áudio passa de 60 s, DEVE mostrar falhou com a duração real", async () => {
-    segundos = 61.5;
+    // Título e frase somam 61,5 s.
+    segundos = 30.75;
     const { id } = aprovado();
     await pedir(id);
     await estudio.parado();
@@ -156,7 +157,7 @@ describe("Geração do vídeo pela tela (aceitação)", () => {
     expect(html).toContain("a narração tem 61,5 s; o limite é 60 s");
     expect(html).toContain(">Tentar de novo</button>");
     // Nada repete sozinho.
-    expect(falado).toHaveLength(1);
+    expect(falado).toHaveLength(2);
 
     segundos = 2;
     await enviar(`/videos/${estudio.listar()[0]!.id}/tentar`);
@@ -255,6 +256,6 @@ describe("Geração do vídeo pela tela (aceitação)", () => {
     expect((await ver("/pronuncia")).html).toContain("Nenhuma entrada.");
     await pedir(id);
     await estudio.parado();
-    expect(falado).toEqual(["A a pê i caiu.", "A API caiu."]);
+    expect(falado).toEqual(["Node", "A a pê i caiu.", "Node", "A API caiu."]);
   });
 });
