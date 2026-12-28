@@ -16,3 +16,17 @@ export function wav(segundos: number): Buffer {
   arquivo.writeUInt32LE(dados, 40);
   return arquivo;
 }
+
+// Um trecho de silêncio ou de som, com a amplitude das amostras (0 é silêncio).
+export type Parte = [segundos: number, amplitude: number];
+
+export function wavCom(...partes: Parte[]): Buffer {
+  const arquivo = wav(partes.reduce((total, [segundos]) => total + segundos, 0));
+  let posicao = 44;
+  for (const [segundos, amplitude] of partes) {
+    for (let i = Math.round(segundos * 1000); i > 0; i--, posicao += 2) {
+      arquivo.writeInt16LE(amplitude, posicao);
+    }
+  }
+  return arquivo;
+}

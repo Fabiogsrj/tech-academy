@@ -68,6 +68,14 @@ function feito({ de, ate }: { de: number; ate: number }, quadro: number): number
   return Math.max(0, Math.min(quadro - de + 1, janela)) / janela;
 }
 
+// Letras já digitadas de um texto que acompanha a fala: a primeira aparece junto
+// com o bloco e a última quando ele termina de ser falado.
+function noRitmoDaFala(total: number, de: number, ate: number, quadro: number): number {
+  const janela = Math.max(1, ate - de);
+  const passados = Math.min(quadro - de + 1, janela);
+  return 1 + Math.floor(((total - 1) * passados) / janela);
+}
+
 // O ícone se desenha um traço depois do outro.
 function desenhar(ilustracao: Ilustracao, quadro: number): Bloco {
   const { icone, ladoDoIcone, disposicao, textos } = ilustracao;
@@ -83,7 +91,11 @@ function desenhar(ilustracao: Ilustracao, quadro: number): Bloco {
 function digitar(momento: Momento, quadro: number): Elemento {
   const { tamanho, blocos } = momento;
   const total = [...blocos.flat().join("")].length;
-  let faltam = Math.ceil(total * feito(momento, quadro));
+  const { de, digitadoAte } = momento;
+  let faltam =
+    digitadoAte === undefined
+      ? Math.ceil(total * feito(momento, quadro))
+      : noRitmoDaFala(total, de, digitadoAte, quadro);
   let comCursor: Linha | undefined;
 
   const digitados = blocos.map((linhas) =>

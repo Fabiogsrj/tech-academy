@@ -24,7 +24,10 @@ export function emBlocos(frase: string): string[] {
 export interface Bloco {
   texto: string;
   inicio: number;
+  // Quando sai da tela.
   fim: number;
+  // Quando termina de ser falado, se continuar na tela depois disso.
+  fimDaFala?: number;
 }
 
 // Sinais, pontuação e espaços não pesam no tempo.
@@ -43,5 +46,18 @@ export function temporizar(blocos: string[], inicio: number, fim: number): Bloco
     const comeca = indice === 0 ? inicio : instante(peso);
     peso += pesoDe(texto);
     return { texto, inicio: comeca, fim: instante(peso) };
+  });
+}
+
+// O último bloco de cada frase fica na tela até a seguinte começar a ser falada;
+// o da última frase, até o fim do vídeo.
+export function emendar(frases: Bloco[][], fimDoVideo: number): Bloco[][] {
+  return frases.map((blocos, indice) => {
+    const sai = frases[indice + 1]?.[0]?.inicio ?? fimDoVideo;
+    return blocos.map((bloco, i) =>
+      i === blocos.length - 1 && sai > bloco.fim
+        ? { ...bloco, fim: sai, fimDaFala: bloco.fim }
+        : bloco,
+    );
   });
 }

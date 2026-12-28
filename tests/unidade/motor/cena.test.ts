@@ -60,10 +60,26 @@ describe("cena", () => {
   });
 
   it("termina de digitar na primeira metade de um texto curto", () => {
-    const plano = planejar("T", narracao(3, trecho("abcdefgh", 1, 1.4)));
-    const legenda = (quadro: number) => cenaNo(plano, quadro).legenda!.blocos[0]![0]!;
-    expect(legenda(30).digitado).toBe("ab");
-    expect(legenda(35).digitado).toBe("abcdefgh");
+    const plano = planejar("abcdefgh", narracao(0.4));
+    expect(texto(plano, 0)[0]!.digitado).toBe("ab");
+    expect(texto(plano, 5)[0]!.digitado).toBe("abcdefgh");
+  });
+
+  it("digita a legenda até o fim da fala e a mantém até sair", () => {
+    const bloco = { texto: "abcde", inicio: 1, fim: 3, fimDaFala: 2 };
+    const plano = planejar("T", narracao(4, { ...trecho("abcde", 1, 2), blocos: [bloco] }));
+    const legenda = (quadro: number) => cenaNo(plano, quadro).legenda?.blocos[0]![0]!.digitado;
+    expect(legenda(30)).toBe("a");
+    expect(legenda(58)).toBe("abcd");
+    expect(legenda(59)).toBe("abcde");
+    expect(legenda(89)).toBe("abcde");
+    expect(legenda(90)).toBeUndefined();
+  });
+
+  it("leva a legenda do fim da narração até o último quadro, mesmo arredondando para cima", () => {
+    const plano = planejar("T", narracao(1.01, trecho("Oi.", 0, 1.01)));
+    expect(plano.quadros).toBe(31);
+    expect(plano.legendas[0]).toMatchObject({ ate: 31, digitadoAte: 30 });
   });
 
   it("mostra um elemento que dura um quadro só já completo", () => {

@@ -2,13 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { emBlocos, temporizar } from "../../../src/narracao/legendas.js";
+import { emBlocos, emendar, temporizar } from "../../../src/narracao/legendas.js";
 import { narrar } from "../../../src/narracao/narrar.js";
 import { sintetizadorPiper } from "../../../src/narracao/piper.js";
 import { aplicarPronuncia } from "../../../src/narracao/pronuncia.js";
 import { listarVozes } from "../../../src/narracao/vozes.js";
 import { lerAudio } from "../../../src/narracao/wav.js";
-import { wav } from "../../apoio/wav.js";
+import { wav, wavCom, type Parte } from "../../apoio/wav.js";
 
 let pasta: string;
 beforeEach(() => {
@@ -75,6 +75,27 @@ describe("temporizar", () => {
   });
 });
 
+describe("emendar", () => {
+  const bloco = (inicio: number, fim: number) => ({ texto: "a", inicio, fim });
+
+  it("estica só o último bloco de cada frase até a fala seguinte ou o fim do vídeo", () => {
+    const frases = [[bloco(1, 2), bloco(2, 3)], [bloco(5, 6)]];
+    expect(emendar(frases, 8)).toEqual([
+      [bloco(1, 2), { ...bloco(2, 5), fimDaFala: 3 }],
+      [{ ...bloco(5, 8), fimDaFala: 6 }],
+    ]);
+  });
+
+  it("não mexe no bloco que já vai até lá", () => {
+    const frases = [[bloco(0, 2)], [bloco(2, 3)]];
+    expect(emendar(frases, 3)).toStrictEqual(frases);
+  });
+
+  it("vai até o fim do vídeo quando a frase seguinte não tem bloco", () => {
+    expect(emendar([[bloco(0, 1)], []], 4)).toEqual([[{ ...bloco(0, 4), fimDaFala: 1 }], []]);
+  });
+});
+
 describe("aplicarPronuncia", () => {
   it("não diferencia maiúsculas e troca todas as ocorrências", () => {
     expect(aplicarPronuncia("api e Api.", { API: "a pê i" })).toBe("a pê i e a pê i.");
@@ -119,14 +140,53 @@ describe("listarVozes", () => {
 
 describe("lerAudio", () => {
   it("lê o tamanho dos dados e a taxa", () => {
-    expect(lerAudio(gravar("a.wav", wav(1.5)))).toEqual({ bytes: 3000, bytesPorSegundo: 2000 });
+    expect(lerAudio(gravar("a.wav", wav(1.5)))).toEqual({
+      bytes: 3000,
+      bytesPorSegundo: 2000,
+      fala: { de: 0, ate: 3000 },
+    });
   });
 
   it("pula blocos desconhecidos, com alinhamento em par", () => {
     const base = wav(1);
     const extra = Buffer.from("LIST\x03\x00\x00\x00abc\x00", "binary");
     const arquivo = Buffer.concat([base.subarray(0, 12), extra, base.subarray(12)]);
-    expect(lerAudio(gravar("a.wav", arquivo))).toEqual({ bytes: 2000, bytesPorSegundo: 2000 });
+    expect(lerAudio(gravar("a.wav", arquivo))).toMatchObject({ bytes: 2000, bytesPorSegundo: 2000 });
+  });
+
+  const falaDe = (...partes: Parte[]) => lerAudio(gravar("a.wav", wavCom(...partes))).fala;
+
+  // 2% de 32768 é 655,36.
+  it.each([
+    [655, { de: 0, ate: 600 }],
+    [-655, { de: 0, ate: 600 }],
+    [656, { de: 200, ate: 400 }],
+    [-656, { de: 200, ate: 400 }],
+    [-32768, { de: 200, ate: 400 }],
+  ])("trata a amostra %i como silêncio só abaixo de 2%% do máximo", (amplitude, fala) => {
+    expect(falaDe([0.1, 0], [0.1, amplitude], [0.1, 0])).toEqual(fala);
+  });
+
+  it("acha a fala de uma amostra só, no começo ou no fim do áudio", () => {
+    expect(falaDe([0.001, 9000], [0.009, 0])).toEqual({ de: 0, ate: 2 });
+    expect(falaDe([0.009, 0], [0.001, 9000])).toEqual({ de: 18, ate: 20 });
+  });
+
+  it("não procura som fora dos dados do áudio", () => {
+    const depois = Buffer.from([0x10, 0x27]);
+    const arquivo = Buffer.concat([wav(0.1), depois]);
+    expect(lerAudio(gravar("a.wav", arquivo)).fala).toEqual({ de: 0, ate: 200 });
+  });
+
+  it("lê até onde o arquivo vai quando os dados estão incompletos", () => {
+    const cortado = wavCom([0.1, 0], [0.1, 9000]).subarray(0, 44 + 301);
+    expect(lerAudio(gravar("a.wav", cortado)).fala).toEqual({ de: 200, ate: 300 });
+  });
+
+  it("recusa amostra que não é de 16 bits", () => {
+    const arquivo = wav(1);
+    arquivo.writeUInt16LE(8, 34);
+    expect(() => lerAudio(gravar("a.wav", arquivo))).toThrow("WAV inválido");
   });
 
   it.each([
