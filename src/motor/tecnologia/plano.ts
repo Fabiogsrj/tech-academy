@@ -12,6 +12,8 @@ export const SEGUNDOS_DE_TITULO = 2;
 export interface Momento extends Ajuste {
   de: number;
   ate: number;
+  // Digitado no ritmo da fala, completo no quadro anterior a este.
+  digitadoAte?: number;
 }
 
 export interface AudioDoPlano {
@@ -47,7 +49,7 @@ export function planejar(titulo: string, { duracao, trechos }: Narracao): Plano 
     },
     codigos: trechos.flatMap(codigosDoTrecho),
     ilustracoes: trechos.flatMap(ilustracaoDoTrecho),
-    legendas: trechos.flatMap(legendasDoTrecho),
+    legendas: trechos.flatMap((trecho) => legendasDoTrecho(trecho, duracao, quadros)),
     audios: trechos.map((trecho, indice) => ({
       origem: trecho.audio,
       arquivo: `frase-${indice + 1}.wav`,
@@ -68,10 +70,12 @@ function ilustracaoDoTrecho({ frase, inicio, duracao }: Trecho): Ilustracao[] {
   return [ilustrar(semCrases(frase), quadro(inicio), quadro(inicio + duracao))];
 }
 
-function legendasDoTrecho({ blocos }: Trecho): Momento[] {
-  return blocos.map(({ texto, inicio, fim }) => ({
+function legendasDoTrecho({ blocos }: Trecho, duracao: number, quadros: number): Momento[] {
+  return blocos.map(({ texto, inicio, fim, fimDaFala = fim }) => ({
     de: quadro(inicio),
-    ate: quadro(fim),
+    // O que vai até o fim da narração vai até o último quadro do vídeo.
+    ate: fim >= duracao ? quadros : quadro(fim),
+    digitadoAte: quadro(fimDaFala),
     ...ajustarTexto(texto, AREAS.legenda),
   }));
 }
