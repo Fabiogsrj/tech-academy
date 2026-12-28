@@ -18,6 +18,14 @@ const narracao = (duracao: number, ...trechos: Trecho[]): Narracao => ({
   trechos,
 });
 
+const titulo = (duracao: number): Trecho => ({
+  ...trecho("título", 0, duracao),
+  titulo: true,
+  blocos: [],
+});
+// Um vídeo só com o título, falado no tempo todo.
+const soTitulo = (duracao: number) => narracao(duracao, titulo(duracao));
+
 describe("plano", () => {
   it("arredonda os quadros para cima, sem cortar o áudio nem criar quadro por sobra de conta", () => {
     expect(planejar("T", narracao(1.01)).quadros).toBe(31);
@@ -32,8 +40,20 @@ describe("plano", () => {
     ]);
   });
 
-  it("encurta o título num vídeo de menos de 2 s", () => {
-    expect(planejar("T", narracao(1)).titulo).toMatchObject({ de: 0, ate: 30 });
+  it("mantém o título na tela só enquanto o áudio dele toca", () => {
+    const plano = planejar("T", narracao(9, titulo(3.5), trecho("Um.", 3.5, 9)));
+    expect(plano.titulo).toMatchObject({ de: 0, ate: 105 });
+  });
+
+  it("não mostra o título quando a narração não o fala", () => {
+    expect(planejar("T", narracao(3, trecho("Um.", 0, 3))).titulo).toMatchObject({ ate: 0 });
+  });
+
+  it("não faz legenda, código nem bloco visual do título, mas toca o áudio dele", () => {
+    const doTitulo = { ...trecho("`ls`", 0, 2), titulo: true as const };
+    const plano = planejar("T", narracao(2, doTitulo));
+    expect([plano.legendas, plano.codigos, plano.ilustracoes]).toEqual([[], [], []]);
+    expect(plano.audios).toHaveLength(1);
   });
 });
 
@@ -43,7 +63,7 @@ describe("cena", () => {
 
   it("digita o título aos poucos, com o cursor onde está digitando", () => {
     // "abcdefghij klmnopqrst" tem 21 letras; a digitação leva 30 quadros.
-    const plano = planejar("abcdefghij klmnopqrst", narracao(5));
+    const plano = planejar("abcdefghij klmnopqrst", soTitulo(5));
     expect(texto(plano, 0)).toEqual([
       { digitado: "a", resto: "bcdefghij", cursor: true },
       { digitado: "", resto: "klmnopqrst", cursor: false },
@@ -60,7 +80,7 @@ describe("cena", () => {
   });
 
   it("termina de digitar na primeira metade de um texto curto", () => {
-    const plano = planejar("abcdefgh", narracao(0.4));
+    const plano = planejar("abcdefgh", soTitulo(0.4));
     expect(texto(plano, 0)[0]!.digitado).toBe("ab");
     expect(texto(plano, 5)[0]!.digitado).toBe("abcdefgh");
   });
@@ -88,7 +108,7 @@ describe("cena", () => {
   });
 
   it("não parte um emoji ao digitar", () => {
-    const plano = planejar("🚀🚀", narracao(5));
+    const plano = planejar("🚀🚀", soTitulo(5));
     expect(texto(plano, 0)[0]!.digitado).toBe("🚀");
   });
 

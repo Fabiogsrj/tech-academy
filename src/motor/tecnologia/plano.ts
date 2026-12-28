@@ -6,8 +6,6 @@ import { ajustarCodigos, ajustarTexto, AREAS, type Ajuste } from "./layout.js";
 export * from "./formato.js";
 import { QUADROS_POR_SEGUNDO } from "./formato.js";
 
-export const SEGUNDOS_DE_TITULO = 2;
-
 // Algo na tela do quadro "de" até antes do quadro "ate".
 export interface Momento extends Ajuste {
   de: number;
@@ -40,22 +38,30 @@ const totalDeQuadros = (segundos: number) =>
 
 export function planejar(titulo: string, { duracao, trechos }: Narracao): Plano {
   const quadros = totalDeQuadros(duracao);
+  // Legenda, código e bloco visual são só do texto, nunca do título.
+  const doTexto = trechos.filter((trecho) => !trecho.titulo);
   return {
     quadros,
     titulo: {
       de: 0,
-      ate: Math.min(quadro(SEGUNDOS_DE_TITULO), quadros),
-      ...ajustarTexto(titulo, AREAS.titulo),
+      ate: fimDoTitulo(trechos),
+      ...ajustarTexto(semCrases(titulo), AREAS.titulo),
     },
-    codigos: trechos.flatMap(codigosDoTrecho),
-    ilustracoes: trechos.flatMap(ilustracaoDoTrecho),
-    legendas: trechos.flatMap((trecho) => legendasDoTrecho(trecho, duracao, quadros)),
+    codigos: doTexto.flatMap(codigosDoTrecho),
+    ilustracoes: doTexto.flatMap(ilustracaoDoTrecho),
+    legendas: doTexto.flatMap((trecho) => legendasDoTrecho(trecho, duracao, quadros)),
     audios: trechos.map((trecho, indice) => ({
       origem: trecho.audio,
       arquivo: `frase-${indice + 1}.wav`,
       de: quadro(trecho.inicio),
     })),
   };
+}
+
+// O título fica na tela pelo áudio dele inteiro, com o silêncio das pontas.
+function fimDoTitulo(trechos: Trecho[]): number {
+  const falado = trechos.find((trecho) => trecho.titulo);
+  return falado ? quadro(falado.inicio + falado.duracao) : 0;
 }
 
 function codigosDoTrecho({ frase, inicio, duracao }: Trecho): Momento[] {

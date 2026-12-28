@@ -230,28 +230,37 @@ describe("narrar", () => {
       pastaDeVozes: pasta,
       sintetizar: async (modelo, texto, arquivo) => {
         modelos.push(modelo);
-        writeFileSync(arquivo, wav(texto === "Um." ? 1.5 : 2));
+        writeFileSync(arquivo, wav({ T: 1, "Um.": 1.5 }[texto] ?? 2));
       },
     });
-    expect(modelos).toEqual([join(pasta, "v.onnx"), join(pasta, "v.onnx")]);
+    expect(modelos).toEqual(Array(3).fill(join(pasta, "v.onnx")));
     expect(narracao).toEqual({
       voz: "v",
-      duracao: 3.5,
+      duracao: 4.5,
       trechos: [
+        {
+          titulo: true,
+          frase: "T",
+          legendas: [],
+          blocos: [],
+          audio: join(destino, "frase-1.wav"),
+          inicio: 0,
+          duracao: 1,
+        },
         {
           frase: "Um.",
           legendas: ["Um."],
-          blocos: [{ texto: "Um.", inicio: 0, fim: 1.5 }],
-          audio: join(destino, "frase-1.wav"),
-          inicio: 0,
+          blocos: [{ texto: "Um.", inicio: 1, fim: 2.5 }],
+          audio: join(destino, "frase-2.wav"),
+          inicio: 1,
           duracao: 1.5,
         },
         {
           frase: "Dois.",
           legendas: ["Dois."],
-          blocos: [{ texto: "Dois.", inicio: 1.5, fim: 3.5 }],
-          audio: join(destino, "frase-2.wav"),
-          inicio: 1.5,
+          blocos: [{ texto: "Dois.", inicio: 2.5, fim: 4.5 }],
+          audio: join(destino, "frase-3.wav"),
+          inicio: 2.5,
           duracao: 2,
         },
       ],
@@ -265,7 +274,7 @@ describe("narrar", () => {
       voz: "v",
       destino: pasta,
       pastaDeVozes: pasta,
-      sintetizar: async (_modelo, _texto, arquivo) => writeFileSync(arquivo, wav(30.001)),
+      sintetizar: async (_modelo, _texto, arquivo) => writeFileSync(arquivo, wav(20.001)),
     });
     await expect(pedido).rejects.toThrow("a narração tem 60,01 s; o limite é 60 s");
   });

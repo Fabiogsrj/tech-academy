@@ -54,20 +54,21 @@ describe("Narração e legendas (aceitação)", () => {
 
   it("R3. QUANDO há 3 frases, DEVE gerar 3 trechos em ordem", async () => {
     const { trechos } = await pedir(aprovado("Um. Dois? Três!"));
-    expect(trechos.map((t) => t.frase)).toEqual(["Um.", "Dois?", "Três!"]);
-    expect(falado).toEqual(["Um.", "Dois?", "Três!"]);
-    expect(trechos.map((t) => t.inicio)).toEqual([0, 1, 2]);
+    expect(trechos.map((t) => t.frase)).toEqual(["Título", "Um.", "Dois?", "Três!"]);
+    expect(falado).toEqual(["Título", "Um.", "Dois?", "Três!"]);
+    expect(trechos.map((t) => t.inicio)).toEqual([0, 1, 2, 3]);
   });
 
   it("R4. QUANDO a frase tem 12 palavras, DEVE gerar blocos de 5, 5 e 2, sem intervalo nem sobreposição, somando a duração da frase", async () => {
     segundosPorFrase = 12;
     const roteiro = aprovado("Antes. um um um um um um um um um um um um.");
-    const trecho = (await pedir(roteiro)).trechos[1]!;
+    // O trecho 0 é o título.
+    const trecho = (await pedir(roteiro)).trechos[2]!;
     expect(trecho.blocos.map((b) => b.texto.split(" ").length)).toEqual([5, 5, 2]);
     expect(trecho.blocos.map((b) => [b.inicio, b.fim])).toEqual([
-      [12, 17],
-      [17, 22],
-      [22, 24],
+      [24, 29],
+      [29, 34],
+      [34, 36],
     ]);
     const soma = trecho.blocos.reduce((total, b) => total + (b.fim - b.inicio), 0);
     expect(soma).toBe(trecho.duracao);
@@ -77,34 +78,36 @@ describe("Narração e legendas (aceitação)", () => {
     // Primeiro bloco: 21 letras; segundo: 4 algarismos.
     segundosPorFrase = 25;
     const { trechos } = await pedir(aprovado("Um dois três quatro cinco 2026."));
-    expect(trechos[0]?.blocos).toEqual([
-      { texto: "Um dois três quatro cinco", inicio: 0, fim: 21 },
-      { texto: "2026.", inicio: 21, fim: 25 },
+    // O título ocupa os primeiros 25 s.
+    expect(trechos[1]?.blocos).toEqual([
+      { texto: "Um dois três quatro cinco", inicio: 25, fim: 46 },
+      { texto: "2026.", inicio: 46, fim: 50 },
     ]);
   });
 
   it("R4. QUANDO a frase não tem letra nem algarismo, o único bloco DEVE ficar com o tempo todo dela", async () => {
     segundosPorFrase = 3;
     const { trechos } = await pedir(aprovado("Antes.\n— ..."));
-    expect(trechos[1]?.blocos).toEqual([{ texto: "— ...", inicio: 3, fim: 6 }]);
+    expect(trechos[2]?.blocos).toEqual([{ texto: "— ...", inicio: 6, fim: 9 }]);
   });
 
   it('R5. QUANDO "API" está no dicionário como "a pê i", DEVE falar assim e legendar "API"', async () => {
     const { trechos } = await pedir(aprovado("A API caiu."), "voz-a", { API: "a pê i" });
-    expect(falado).toEqual(["A a pê i caiu."]);
-    expect(trechos[0]?.legendas).toEqual(["A API caiu."]);
+    expect(falado).toEqual(["Título", "A a pê i caiu."]);
+    expect(trechos[1]?.legendas).toEqual(["A API caiu."]);
   });
 
   it('R5. QUANDO o texto tem "APIs" e o dicionário só "API", DEVE não trocar', async () => {
     await pedir(aprovado("Duas APIs."), "voz-a", { API: "a pê i" });
-    expect(falado).toEqual(["Duas APIs."]);
+    expect(falado).toEqual(["Título", "Duas APIs."]);
   });
 
   it("R6. QUANDO o áudio tem 60 s, DEVE aceitar; acima disso, recusar", async () => {
-    segundosPorFrase = 20;
+    // Título e três frases.
+    segundosPorFrase = 15;
     const roteiro = aprovado("Um. Dois. Três.");
     await expect(pedir(roteiro)).resolves.toMatchObject({ duracao: 60 });
-    segundosPorFrase = 20.5;
+    segundosPorFrase = 15.375;
     await expect(pedir(roteiro)).rejects.toThrow("61,5 s");
   });
 
@@ -113,7 +116,7 @@ describe("Narração e legendas (aceitação)", () => {
     await pedir(roteiros.buscar(id));
     roteiros.editar(id, { titulo: "Título", texto: "Texto novo." });
     const { trechos } = await pedir(roteiros.aprovar(id));
-    expect(falado).toEqual(["Texto antigo.", "Texto novo."]);
-    expect(trechos.map((t) => t.frase)).toEqual(["Texto novo."]);
+    expect(falado).toEqual(["Título", "Texto antigo.", "Título", "Texto novo."]);
+    expect(trechos.map((t) => t.frase)).toEqual(["Título", "Texto novo."]);
   });
 });
