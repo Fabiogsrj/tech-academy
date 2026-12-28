@@ -34,3 +34,24 @@ Sem isso, o pedido aparece como **falhou**, com o motivo.
 Cada frase ganha um ícone da [Lucide](https://lucide.dev) (`lucide-static`,
 licença ISC). A tabela "palavra → ícone" está em
 `src/motor/tecnologia/icones.json`.
+
+## YouTube
+Num vídeo pronto, **Enviar ao YouTube** mostra o título e a descrição e, depois
+da confirmação, envia como **privado**. Publicar é no YouTube Studio.
+
+Preparação, uma vez, no [Google Cloud Console](https://console.cloud.google.com):
+
+1. Crie um projeto, ative a **YouTube Data API v3** e configure a tela de
+   consentimento (com a sua conta como usuário de teste).
+2. Crie um cliente OAuth do tipo **App para computador** e baixe o JSON.
+3. Salve como `dados/youtube/cliente.json`. Pelo `tela.sh`, é
+   `~/tech-academy-dados/dados/youtube/cliente.json`.
+4. Na tela, abra **YouTube** e conecte o canal, no navegador do mesmo computador.
+
+Enquanto o projeto do Google estiver em modo de teste, a autorização vence em
+7 dias e é preciso conectar de novo. **Desconectar** apaga a autorização deste
+computador; para revogar também no Google, use
+<https://myaccount.google.com/permissions>.
+
+Vídeos gerados antes desta função não guardaram o título e o texto: para
+enviá-los, gere outro.
