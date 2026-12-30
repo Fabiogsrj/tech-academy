@@ -33,6 +33,15 @@ async function lerCorpo(pedido: IncomingMessage, limite: number): Promise<Buffer
   return tamanho > limite ? undefined : Buffer.concat(partes);
 }
 
+// Os campos do formulário ou o arquivo da logo; nada quando passa do limite.
+async function lerEnvio(pedido: IncomingMessage, comLogo: boolean) {
+  const corpo = await lerCorpo(pedido, comLogo ? LIMITE_DO_ENVIO : LIMITE_CORPO);
+  if (!corpo) return undefined;
+  if (!comLogo) return { campos: new URLSearchParams(corpo.toString("utf8")) };
+  const logo = await arquivoEnviado(corpo, pedido.headers["content-type"]);
+  return { campos: new URLSearchParams(), logo };
+}
+
 async function atender(
   { roteiros, canais, logos, estudio, youtube }: Sistema,
   pastaScripts: string,
@@ -47,14 +56,11 @@ async function atender(
   const arquivo = metodo === "GET" ? estatico(caminho, pastaScripts) : undefined;
   if (arquivo) return arquivo;
   const comLogo = enviaLogo(metodo, caminho);
-  const corpo = await lerCorpo(pedido, comLogo ? LIMITE_DO_ENVIO : LIMITE_CORPO);
-  if (corpo === undefined) {
+  const envio = await lerEnvio(pedido, comLogo);
+  if (!envio) {
     return comLogo ? logoGrandeDemais({ canais, logos }) : texto("envio grande demais", 413);
   }
-  const campos = new URLSearchParams(comLogo ? "" : corpo.toString("utf8"));
-  const logo = comLogo
-    ? await arquivoEnviado(corpo, pedido.headers["content-type"])
-    : undefined;
+  const { campos, logo } = envio;
   const { range } = pedido.headers;
   const origem = `http://127.0.0.1:${pedido.socket.localPort}`;
   const doYouTube = responderYouTube(
