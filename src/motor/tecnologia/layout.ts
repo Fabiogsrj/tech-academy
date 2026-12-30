@@ -9,9 +9,9 @@ export interface Area {
 // Sobram bordas maiores à direita e embaixo, onde ficam os botões e a descrição
 // do YouTube Shorts.
 export const AREAS = {
-  titulo: { x: 80, y: 240, largura: 820, altura: 420, tamanhoMaximo: 96 },
-  codigo: { x: 80, y: 700, largura: 820, altura: 500, tamanhoMaximo: 44 },
-  legenda: { x: 80, y: 1240, largura: 820, altura: 260, tamanhoMaximo: 60 },
+  titulo: { x: 80, y: 220, largura: 820, altura: 320, tamanhoMaximo: 96 },
+  codigo: { x: 80, y: 560, largura: 820, altura: 500, tamanhoMaximo: 44 },
+  legenda: { x: 80, y: 1100, largura: 820, altura: 260, tamanhoMaximo: 60 },
 } satisfies Record<string, Area>;
 
 // O bloco visual (ícone em cima, texto embaixo) ocupa o mesmo lugar do código:
