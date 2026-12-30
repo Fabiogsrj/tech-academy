@@ -29,6 +29,8 @@ export interface Video {
   estado: EstadoDoVideo;
   motivo?: string;
   conteudo?: Conteudo;
+  // O canal com que foi gerado; é para ele que o vídeo é enviado.
+  canal?: string;
   envios?: Envio[];
 }
 

@@ -19,6 +19,13 @@ Pelo `tela.sh`, roteiros e vídeos ficam fora do projeto, em
 `~/tech-academy-dados/` (`dados/` e `videos/`); `PASTA_DE_DADOS` escolhe outra.
 Com `npm run tela`, ficam em `dados/` e `videos/` do projeto.
 
+## Tenants e canais
+Na página **Tenants** se criam e renomeiam tenants (marca ou cliente) e os canais
+de cada um. Todo roteiro pertence a um canal, escolhido ao criar; trocar o canal
+de um roteiro aprovado o devolve a rascunho. O que já existia fica no tenant
+"Padrão", canal "Padrão". Não se apaga tenant nem canal. Os cadastros ficam em
+`dados/tenants.json`.
+
 ## Vídeos
 Num roteiro aprovado, o link **Vídeos** pede uma versão com a voz escolhida. A
 fila gera um por vez; os MP4 ficam em `videos/` e a fila e o dicionário de
@@ -46,7 +53,9 @@ Preparação, uma vez, no [Google Cloud Console](https://console.cloud.google.co
 2. Crie um cliente OAuth do tipo **App para computador** e baixe o JSON.
 3. Salve como `dados/youtube/cliente.json`. Pelo `tela.sh`, é
    `~/tech-academy-dados/dados/youtube/cliente.json`.
-4. Na tela, abra **YouTube** e conecte o canal, no navegador do mesmo computador.
+4. Na tela, abra **YouTube** e conecte cada canal, no navegador do mesmo computador.
+   A credencial é uma só; a autorização é por canal. O sistema não consegue
+   conferir qual canal do YouTube foi autorizado: confira no primeiro envio.
 
 Enquanto o projeto do Google estiver em modo de teste, a autorização vence em
 7 dias e é preciso conectar de novo. **Desconectar** apaga a autorização deste

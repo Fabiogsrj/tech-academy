@@ -36,8 +36,13 @@ describe("revisaoDe", () => {
 
 describe("dadosDoFormulario", () => {
   it("troca \\r\\n por \\n no texto", () => {
-    const campos = new URLSearchParams({ titulo: "T", texto: "a\r\nb\r\nc", fonte: "f" });
-    expect(dadosDoFormulario(campos)).toEqual({ titulo: "T", texto: "a\nb\nc", fonte: "f" });
+    const campos = new URLSearchParams({ titulo: "T", texto: "a\r\nb\r\nc", fonte: "f", canal: "c" });
+    expect(dadosDoFormulario(campos)).toEqual({
+      titulo: "T",
+      texto: "a\nb\nc",
+      fonte: "f",
+      canal: "c",
+    });
   });
 
   it("trata campo ausente como vazio", () => {
@@ -45,6 +50,7 @@ describe("dadosDoFormulario", () => {
       titulo: "",
       texto: "",
       fonte: "",
+      canal: "",
     });
   });
 });

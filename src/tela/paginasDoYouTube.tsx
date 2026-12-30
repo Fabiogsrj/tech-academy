@@ -2,23 +2,46 @@
 import { Botao, Pagina } from "./paginas.js";
 
 interface Canal {
+  id: string;
+  rotulo: string;
   conectado: boolean;
   autorizar?: string;
-  erro?: string;
 }
 
-export function PaginaYouTube({ conectado, autorizar, erro }: Canal) {
+function Conexao({ id, rotulo, conectado, autorizar }: Canal) {
   return (
-    <Pagina titulo="YouTube" erro={erro}>
-      <p>{conectado ? "Canal conectado." : "Nenhum canal conectado."}</p>
+    <section>
+      <h2>{rotulo}</h2>
+      <p>{conectado ? "Canal conectado." : "Canal não conectado."}</p>
       {autorizar ? (
         <p>
           <a href={autorizar}>Abrir a página de autorização do Google</a>
         </p>
       ) : (
-        <Botao acao="/youtube/conectar" rotulo={conectado ? "Conectar de novo" : "Conectar canal"} />
+        <Botao
+          acao="/youtube/conectar"
+          rotulo={conectado ? "Conectar de novo" : "Conectar canal"}
+          canal={id}
+        />
       )}
-      {conectado && <Botao acao="/youtube/desconectar" rotulo="Desconectar" />}
+      {conectado && <Botao acao="/youtube/desconectar" rotulo="Desconectar" canal={id} />}
+    </section>
+  );
+}
+
+type Conexoes = { canais: Canal[]; aviso?: string; erro?: string };
+
+export function PaginaYouTube({ canais, aviso, erro }: Conexoes) {
+  return (
+    <Pagina titulo="YouTube" erro={erro}>
+      <p>
+        O sistema não consegue conferir qual canal do YouTube foi autorizado: confira no primeiro
+        envio.
+      </p>
+      {aviso && <p className="impedimento">{aviso}</p>}
+      {canais.map((c) => (
+        <Conexao key={c.id} {...c} />
+      ))}
     </Pagina>
   );
 }
@@ -29,12 +52,16 @@ interface Confirmacao {
   titulo: string;
   descricao: string;
   jaEnviado: boolean;
+  tenant: string;
+  canal: string;
 }
 
 export function PaginaConfirmarEnvio(props: Confirmacao) {
   return (
     <Pagina titulo="Enviar ao YouTube">
       <p>O vídeo vai como privado. Para publicar, use o YouTube Studio.</p>
+      <p>{`Tenant: ${props.tenant}`}</p>
+      <p>{`Canal: ${props.canal}`}</p>
       <h2>Título</h2>
       <p>{props.titulo}</p>
       <h2>Descrição</h2>

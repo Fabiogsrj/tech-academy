@@ -2,7 +2,8 @@
 export class ErroDoYouTube extends Error {}
 
 export class AutorizacaoRecusada extends ErroDoYouTube {
-  constructor() {
+  // O canal que precisa ser conectado, quando se sabe qual é.
+  constructor(readonly canal?: string) {
     super("o Google recusou a autorização; conecte o canal de novo");
   }
 }

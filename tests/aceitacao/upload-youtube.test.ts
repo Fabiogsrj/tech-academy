@@ -68,7 +68,7 @@ describe("Envio para o YouTube (aceitação)", () => {
 
   // Abre a página do Google e devolve o endereço pedido a ele.
   async function pedirConexao(): Promise<URL> {
-    const { html } = await enviar("/youtube/conectar");
+    const { html } = await enviar("/youtube/conectar", { canal: "padrao" });
     const link = /href="(https:\/\/accounts\.google\.com[^"]+)"/.exec(html)![1]!;
     return new URL(link.replaceAll("&amp;", "&"));
   }
@@ -235,8 +235,8 @@ describe("Envio para o YouTube (aceitação)", () => {
 
   it("R10. QUANDO não há autorização, DEVE levar a conectar", async () => {
     const { video } = await videoPronto();
-    expect((await ver(`/videos/${video}/youtube`)).destino).toBe("/youtube");
-    expect((await mandar(video)).destino).toBe("/youtube");
+    expect((await ver(`/videos/${video}/youtube`)).destino).toBe("/youtube?canal=padrao");
+    expect((await mandar(video)).destino).toBe("/youtube?canal=padrao");
     expect(google.pedidos()).toEqual([]);
   });
 
@@ -247,14 +247,14 @@ describe("Envio para o YouTube (aceitação)", () => {
     await mandar(video);
     const html = await lista();
     expect(html).toContain("conecte o canal de novo");
-    expect(html).toContain('<a href="/youtube">Conectar o canal</a>');
+    expect(html).toContain('<a href="/youtube?canal=padrao">Conectar o canal</a>');
     expect(existsSync(autorizacao())).toBe(false);
   });
 
   it("R11. QUANDO desconecta pela tela, DEVE apagar a autorização guardada", async () => {
     await conectar();
     expect((await ver("/youtube")).html).toContain("Desconectar</button>");
-    expect((await enviar("/youtube/desconectar")).destino).toBe("/youtube");
+    expect((await enviar("/youtube/desconectar", { canal: "padrao" })).destino).toBe("/youtube");
     expect(existsSync(autorizacao())).toBe(false);
     expect((await ver("/youtube")).html).not.toContain("Desconectar</button>");
   });

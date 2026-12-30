@@ -1,7 +1,9 @@
 // dados/youtube/: a credencial do aplicativo, colocada pela pessoa em
-// cliente.json, e a autorização do canal em autorizacao.json.
+// cliente.json, e a autorização de cada canal. A do canal "Padrão" continua em
+// autorizacao.json, onde já estava antes dos tenants.
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CANAL_PADRAO } from "../roteiro/roteiro.js";
 import { ErroDoYouTube } from "./erros.js";
 
 export interface Cliente {
@@ -12,7 +14,9 @@ export interface Cliente {
 export function abrirGuardado(pasta: string) {
   const diretorio = join(pasta, "youtube");
   const arquivoDoCliente = join(diretorio, "cliente.json");
-  const arquivoDaAutorizacao = join(diretorio, "autorizacao.json");
+  // O id do canal vira nome de arquivo: quem chama já conferiu que ele existe.
+  const arquivoDaAutorizacao = (canal: string) =>
+    join(diretorio, canal === CANAL_PADRAO ? "autorizacao.json" : `autorizacao-${canal}.json`);
 
   // O erro de JSON do Node cita um trecho do arquivo, que aqui é segredo: a
   // causa é descartada.
@@ -37,15 +41,17 @@ export function abrirGuardado(pasta: string) {
       }
       return { id: dados.client_id, segredo: dados.client_secret };
     },
-    autorizacao: (): string | undefined => ler(arquivoDaAutorizacao)?.renovacao,
-    autorizar(renovacao: string): void {
+    autorizacao: (canal: string): string | undefined =>
+      ler(arquivoDaAutorizacao(canal))?.renovacao,
+    autorizar(canal: string, renovacao: string): void {
+      const arquivo = arquivoDaAutorizacao(canal);
       mkdirSync(diretorio, { recursive: true });
       chmodSync(diretorio, 0o700);
-      const temporario = `${arquivoDaAutorizacao}.tmp`;
+      const temporario = `${arquivo}.tmp`;
       rmSync(temporario, { force: true });
       writeFileSync(temporario, JSON.stringify({ versao: 1, renovacao }), { mode: 0o600 });
-      renameSync(temporario, arquivoDaAutorizacao);
+      renameSync(temporario, arquivo);
     },
-    desautorizar: () => rmSync(arquivoDaAutorizacao, { force: true }),
+    desautorizar: (canal: string) => rmSync(arquivoDaAutorizacao(canal), { force: true }),
   };
 }

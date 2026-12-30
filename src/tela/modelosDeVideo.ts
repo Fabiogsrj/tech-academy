@@ -1,5 +1,5 @@
 // O que as páginas de vídeo mostram.
-import type { Roteiro } from "../roteiro/roteiro.js";
+import { canalDe, type Roteiro } from "../roteiro/roteiro.js";
 import type { Envio, Video } from "../video/videos.js";
 
 // Intervalo para a tela acompanhar a fila sem a pessoa recarregar.
@@ -17,6 +17,8 @@ export interface Versao {
   falhou: boolean;
   apagavel: boolean;
   youtube?: Envio;
+  // Onde conectar o canal do vídeo.
+  conexao: string;
   // Um link por cópia já enviada.
   noStudio: string[];
 }
@@ -38,6 +40,7 @@ export function versaoDoVideo(video: Video, titulo: string): Versao {
     falhou,
     apagavel: (pronto || falhou) && youtube?.estado !== "enviando",
     youtube,
+    conexao: `/youtube?canal=${canalDe(video)}`,
     noStudio: envios
       .filter((e) => e.estado === "enviado")
       .map((e) => `https://studio.youtube.com/video/${encodeURIComponent(e.youtubeId!)}/edit`),

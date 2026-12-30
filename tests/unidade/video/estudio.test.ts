@@ -53,6 +53,7 @@ describe("estúdio de vídeos", () => {
       {
         id: pedido.id,
         conteudo: { titulo: "T", texto: "Um." },
+        canal: "padrao",
         roteiro,
         voz: "voz-b",
         pedidoEm: "2026-12-27T12:00:00.000Z",

@@ -203,7 +203,7 @@ describe("Geração do vídeo pela tela (aceitação)", () => {
     await pedir(id);
     await estudio.parado();
     const video = estudio.listar()[0]!.id;
-    await enviar(`/roteiros/${id}`, { titulo: "Mudou", texto: "Texto novo." });
+    await enviar(`/roteiros/${id}`, { titulo: "Mudou", texto: "Texto novo.", canal: "padrao" });
 
     const { html } = await ver(`/roteiros/${id}/videos`);
     expect(html).toContain(`href="/videos/${video}"`);

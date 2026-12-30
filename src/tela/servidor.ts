@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { abrirCanais, type Canais } from "../canal/canais.js";
 import type { Roteiros } from "../roteiro/roteiros.js";
 import { criarEstudio, type Estudio } from "../video/estudio.js";
 import { gerador } from "../video/gerar.js";
@@ -30,7 +31,7 @@ async function lerCorpo(pedido: IncomingMessage): Promise<string | undefined> {
 }
 
 async function atender(
-  { roteiros, estudio, youtube }: Sistema,
+  { roteiros, canais, estudio, youtube }: Sistema,
   pastaScripts: string,
   pedido: IncomingMessage,
 ): Promise<Resposta> {
@@ -38,7 +39,8 @@ async function atender(
   if (!pedidoPermitido(metodo, pedido.headers, pedido.socket.localPort!)) {
     return texto("pedido recusado: só são aceitos acessos deste computador", 403);
   }
-  const [caminho = "", ...consulta] = pedido.url!.split("?");
+  const [caminho = "", ...resto] = pedido.url!.split("?");
+  const consulta = new URLSearchParams(resto.join("?"));
   const arquivo = metodo === "GET" ? estatico(caminho, pastaScripts) : undefined;
   if (arquivo) return arquivo;
   const corpo = await lerCorpo(pedido);
@@ -47,12 +49,13 @@ async function atender(
   const { range } = pedido.headers;
   const origem = `http://127.0.0.1:${pedido.socket.localPort}`;
   const doYouTube = responderYouTube(
-    { youtube, campos, consulta: new URLSearchParams(consulta.join("?")), origem },
+    { youtube, campos, consulta, origem },
     metodo,
     caminho,
   );
   if (doYouTube) return doYouTube;
-  return responder({ roteiros, estudio, campos, intervalo: range }, metodo, caminho);
+  const tela = { roteiros, canais, estudio, campos, consulta, intervalo: range };
+  return responder(tela, metodo, caminho);
 }
 
 function enviar(saida: ServerResponse, resposta: Resposta): void {
@@ -64,6 +67,7 @@ function enviar(saida: ServerResponse, resposta: Resposta): void {
 
 interface Sistema {
   roteiros: Roteiros;
+  canais: Canais;
   estudio: Estudio;
   youtube: YouTube;
 }
@@ -76,8 +80,10 @@ export function criarServidor(
   estudio = estudioPadrao(roteiros),
   youtube = criarYouTube({ estudio }),
 ): Server {
+  // Na mesma pasta dos vídeos e da autorização do YouTube.
+  const canais = abrirCanais(estudio.pasta);
   return createServer((pedido, saida) => {
-    atender({ roteiros, estudio, youtube }, pastaScripts, pedido)
+    atender({ roteiros, canais, estudio, youtube }, pastaScripts, pedido)
       .catch((erro: unknown) => {
         console.error(erro);
         return texto("erro interno; veja o terminal", 500);
