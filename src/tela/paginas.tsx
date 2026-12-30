@@ -1,9 +1,10 @@
 // Só desenho. O React escapa todo texto, então título e texto saem como texto puro.
 import type { ReactNode } from "react";
 import type { DadosRoteiro, Roteiro } from "../roteiro/roteiro.js";
+import type { Cartao } from "./cartoes.js";
 import type { Contagem } from "./contagem.js";
 import { menu, type Secao } from "./menu.js";
-import type { filtroDaLista, Opcao, RoteiroListado } from "./modelos.js";
+import type { filtroDaLista, Opcao } from "./modelos.js";
 
 interface Moldura {
   titulo: string;
@@ -89,31 +90,63 @@ function Filtro({ acao, filtro }: { acao: string; filtro: Filtragem }) {
   );
 }
 
-type DaLista = { id: string; titulo: string; roteiros: RoteiroListado[] };
+function CartaoDoRoteiro({ cartao }: { cartao: Cartao }) {
+  const { titulo, editar, canal, estado, contagem, principal, outros, mudanca } = cartao;
+  return (
+    <li className="cartao">
+      <h3>{editar ? <a href={editar}>{titulo}</a> : titulo}</h3>
+      <p className="detalhe">{canal}</p>
+      <p className={contagem.classe}>{contagem.rotulo}</p>
+      <p>
+        <strong className={`estado ${estado}`}>Estado: {estado}</strong>
+      </p>
+      <p className="detalhe">
+        <span>{cartao.videos}</span> · <span>{cartao.enviados}</span>
+      </p>
+      <div className="acoes">
+        {principal && (
+          <a className="botao principal" href={principal.destino}>
+            {principal.rotulo}
+          </a>
+        )}
+        {outros.map((link) => (
+          <a key={link.rotulo} href={link.destino}>
+            {link.rotulo}
+          </a>
+        ))}
+        <Botao acao={mudanca.destino} rotulo={mudanca.rotulo} />
+      </div>
+    </li>
+  );
+}
+
+function Cartoes({ roteiros }: { roteiros: Cartao[] }) {
+  return (
+    <>
+      {roteiros.length === 0 && <p>Nenhum roteiro.</p>}
+      <ul className="cartoes">
+        {roteiros.map((cartao) => (
+          <CartaoDoRoteiro key={cartao.id} cartao={cartao} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+type DaLista = { id: string; titulo: string; roteiros: Cartao[] };
 
 function Lista({ id, titulo, roteiros }: DaLista) {
   return (
     <section id={id}>
       <h2>{titulo}</h2>
-      {roteiros.length === 0 && <p>Nenhum roteiro.</p>}
-      <ul>
-        {roteiros.map((r) => (
-          <li key={r.id}>
-            <a href={`/roteiros/${r.id}`}>{r.titulo}</a>
-            <span>{r.rotulo}</span>
-            <a href={`/roteiros/${r.id}/revisao`}>Revisar</a>
-            <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
-            <Botao acao={`/roteiros/${r.id}/arquivar`} rotulo="Arquivar" />
-          </li>
-        ))}
-      </ul>
+      <Cartoes roteiros={roteiros} />
     </section>
   );
 }
 
 interface Inicial {
-  rascunhos: RoteiroListado[];
-  aprovados: RoteiroListado[];
+  rascunhos: Cartao[];
+  aprovados: Cartao[];
   filtro: Filtragem;
   erro?: string;
 }
@@ -128,23 +161,13 @@ export function PaginaInicial(props: Inicial) {
   );
 }
 
-type Arquivados = { arquivados: RoteiroListado[]; filtro: Filtragem };
+type Arquivados = { arquivados: Cartao[]; filtro: Filtragem };
 
 export function PaginaArquivados({ arquivados, filtro }: Arquivados) {
   return (
     <Pagina titulo="Arquivados" secao="/arquivados">
       <Filtro acao="/arquivados" filtro={filtro} />
-      {arquivados.length === 0 && <p>Nenhum roteiro.</p>}
-      <ul>
-        {arquivados.map((r) => (
-          <li key={r.id}>
-            <span>{r.titulo}</span>
-            <span>{r.rotulo}</span>
-            <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
-            <Botao acao={`/roteiros/${r.id}/desarquivar`} rotulo="Desarquivar" />
-          </li>
-        ))}
-      </ul>
+      <Cartoes roteiros={arquivados} />
     </Pagina>
   );
 }

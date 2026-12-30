@@ -3,6 +3,7 @@ import type { Logos } from "../canal/logos.js";
 import { canalDe, ErroDeRoteiro, type DadosRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import type { Roteiros } from "../roteiro/roteiros.js";
 import type { Estudio } from "../video/estudio.js";
+import { cartaoDoRoteiro } from "./cartoes.js";
 import { contagem } from "./contagem.js";
 import {
   aprovarRevisado,
@@ -12,6 +13,7 @@ import {
   opcoesDeCanal,
   revisaoDe,
   rotuloDoCanal,
+  type RoteiroListado,
 } from "./modelos.js";
 import {
   PaginaArquivado,
@@ -47,12 +49,17 @@ function tentar(acao: () => Resposta, recusar: (erro: string) => Resposta): Resp
   }
 }
 
-// A lista, com o filtro do endereço, e as opções do filtro.
-function listados({ roteiros, canais, consulta }: Pedido) {
+// Os cartões, com o filtro do endereço, e as opções do filtro.
+function listados({ roteiros, canais, estudio, consulta }: Pedido) {
   const escolhido = { tenant: consulta.get("tenant") ?? "", canal: consulta.get("canal") ?? "" };
   const todos = canais.todos();
+  const lista = listaDeRoteiros(roteiros.listar(), todos, escolhido);
+  const videos = estudio.listar();
+  const cartoes = (deles: RoteiroListado[]) => deles.map((r) => cartaoDoRoteiro(r, videos));
   return {
-    ...listaDeRoteiros(roteiros.listar(), todos, escolhido),
+    rascunhos: cartoes(lista.rascunhos),
+    aprovados: cartoes(lista.aprovados),
+    arquivados: cartoes(lista.arquivados),
     filtro: filtroDaLista(canais.listar(), todos, escolhido),
   };
 }
