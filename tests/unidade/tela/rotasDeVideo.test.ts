@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirLogos } from "../../../src/canal/logos.js";
 import { abrirCanais } from "../../../src/canal/canais.js";
 import { abrirRoteiros, type Roteiros } from "../../../src/roteiro/roteiros.js";
 import type { Pedido } from "../../../src/tela/rotas.js";
@@ -33,9 +34,10 @@ describe("rotas de vídeo e pronúncia", () => {
   const pedir = (chave: string, campos: Record<string, string> = {}, intervalo?: string) => {
     const [metodo, caminho] = chave.split(" ") as [string, string];
     const canais = abrirCanais(pasta);
+    const logos = abrirLogos(pasta);
     const consulta = new URLSearchParams();
     const corpo = new URLSearchParams(campos);
-    const pedido: Pedido = { roteiros, canais, estudio, consulta, campos: corpo, intervalo };
+    const pedido: Pedido = { roteiros, canais, logos, estudio, consulta, campos: corpo, intervalo };
     const resposta = responder(pedido, metodo, caminho);
     return { ...resposta, corpo: resposta.corpo.toString() };
   };
