@@ -10,7 +10,7 @@ interface Canal {
 
 function Conexao({ id, rotulo, conectado, autorizar }: Canal) {
   return (
-    <section>
+    <section className="caixa">
       <h2>{rotulo}</h2>
       <p>{conectado ? "Canal conectado." : "Canal não conectado."}</p>
       {autorizar ? (
@@ -33,7 +33,7 @@ type Conexoes = { canais: Canal[]; aviso?: string; erro?: string };
 
 export function PaginaYouTube({ canais, aviso, erro }: Conexoes) {
   return (
-    <Pagina titulo="YouTube" erro={erro}>
+    <Pagina titulo="YouTube" secao="/youtube" erro={erro}>
       <p>
         O sistema não consegue conferir qual canal do YouTube foi autorizado: confira no primeiro
         envio.
@@ -58,7 +58,7 @@ interface Confirmacao {
 
 export function PaginaConfirmarEnvio(props: Confirmacao) {
   return (
-    <Pagina titulo="Enviar ao YouTube">
+    <Pagina titulo="Enviar ao YouTube" secao="/videos">
       <p>O vídeo vai como privado. Para publicar, use o YouTube Studio.</p>
       <p>{`Tenant: ${props.tenant}`}</p>
       <p>{`Canal: ${props.canal}`}</p>
@@ -73,7 +73,9 @@ export function PaginaConfirmarEnvio(props: Confirmacao) {
             <span>Este vídeo já foi enviado. Confirmo que quero criar outra cópia.</span>
           </p>
         )}
-        <button type="submit">Enviar</button>
+        <button type="submit" className="principal">
+          Enviar
+        </button>
       </form>
       <p>
         <a href={`/roteiros/${props.roteiro}/videos`}>Cancelar</a>

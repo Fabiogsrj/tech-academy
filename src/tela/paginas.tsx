@@ -1,18 +1,21 @@
 // Só desenho. O React escapa todo texto, então título e texto saem como texto puro.
 import type { ReactNode } from "react";
 import type { DadosRoteiro, Roteiro } from "../roteiro/roteiro.js";
+import type { Cartao } from "./cartoes.js";
 import type { Contagem } from "./contagem.js";
-import type { filtroDaLista, Opcao, RoteiroListado } from "./modelos.js";
+import { menu, type Secao } from "./menu.js";
+import type { filtroDaLista, Opcao } from "./modelos.js";
 
 interface Moldura {
   titulo: string;
+  secao?: Secao;
   erro?: string;
   // Segundos até a página se recarregar sozinha.
   atualizarEm?: number;
   children: ReactNode;
 }
 
-export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
+export function Pagina({ titulo, secao, erro, atualizarEm, children }: Moldura) {
   return (
     <html lang="pt-BR">
       <head>
@@ -23,19 +26,22 @@ export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
         <link rel="stylesheet" href="/estilo.css" />
       </head>
       <body>
-        <nav>
-          <a href="/">Roteiros</a> <a href="/arquivados">Arquivados</a>{" "}
-          <a href="/roteiros/novo">Novo roteiro</a> <a href="/videos">Vídeos</a>{" "}
-          <a href="/pronuncia">Pronúncia</a> <a href="/youtube">YouTube</a>{" "}
-          <a href="/tenants">Tenants</a>
+        <nav aria-label="Menu">
+          {menu(secao).map((item) => (
+            <a key={item.caminho} href={item.caminho} aria-current={item.atual}>
+              {item.rotulo}
+            </a>
+          ))}
         </nav>
-        <h1>{titulo}</h1>
-        {erro && (
-          <p className="erro" role="alert">
-            {erro}
-          </p>
-        )}
-        {children}
+        <main>
+          <h1>{titulo}</h1>
+          {erro && (
+            <p className="erro" role="alert">
+              {erro}
+            </p>
+          )}
+          {children}
+        </main>
       </body>
     </html>
   );
@@ -84,38 +90,70 @@ function Filtro({ acao, filtro }: { acao: string; filtro: Filtragem }) {
   );
 }
 
-type DaLista = { id: string; titulo: string; roteiros: RoteiroListado[] };
+function CartaoDoRoteiro({ cartao }: { cartao: Cartao }) {
+  const { titulo, editar, canal, estado, contagem, principal, outros, mudanca } = cartao;
+  return (
+    <li className="cartao">
+      <h3>{editar ? <a href={editar}>{titulo}</a> : titulo}</h3>
+      <p className="detalhe">{canal}</p>
+      <p className={contagem.classe}>{contagem.rotulo}</p>
+      <p>
+        <strong className={`estado ${estado}`}>Estado: {estado}</strong>
+      </p>
+      <p className="detalhe">
+        <span>{cartao.videos}</span> · <span>{cartao.enviados}</span>
+      </p>
+      <div className="acoes">
+        {principal && (
+          <a className="botao principal" href={principal.destino}>
+            {principal.rotulo}
+          </a>
+        )}
+        {outros.map((link) => (
+          <a key={link.rotulo} href={link.destino}>
+            {link.rotulo}
+          </a>
+        ))}
+        <Botao acao={mudanca.destino} rotulo={mudanca.rotulo} />
+      </div>
+    </li>
+  );
+}
+
+function Cartoes({ roteiros }: { roteiros: Cartao[] }) {
+  return (
+    <>
+      {roteiros.length === 0 && <p>Nenhum roteiro.</p>}
+      <ul className="cartoes">
+        {roteiros.map((cartao) => (
+          <CartaoDoRoteiro key={cartao.id} cartao={cartao} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+type DaLista = { id: string; titulo: string; roteiros: Cartao[] };
 
 function Lista({ id, titulo, roteiros }: DaLista) {
   return (
     <section id={id}>
       <h2>{titulo}</h2>
-      {roteiros.length === 0 && <p>Nenhum roteiro.</p>}
-      <ul>
-        {roteiros.map((r) => (
-          <li key={r.id}>
-            <a href={`/roteiros/${r.id}`}>{r.titulo}</a>
-            <span>{r.rotulo}</span>
-            <a href={`/roteiros/${r.id}/revisao`}>Revisar</a>
-            <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
-            <Botao acao={`/roteiros/${r.id}/arquivar`} rotulo="Arquivar" />
-          </li>
-        ))}
-      </ul>
+      <Cartoes roteiros={roteiros} />
     </section>
   );
 }
 
 interface Inicial {
-  rascunhos: RoteiroListado[];
-  aprovados: RoteiroListado[];
+  rascunhos: Cartao[];
+  aprovados: Cartao[];
   filtro: Filtragem;
   erro?: string;
 }
 
 export function PaginaInicial(props: Inicial) {
   return (
-    <Pagina titulo="Roteiros" erro={props.erro}>
+    <Pagina titulo="Roteiros" secao="/" erro={props.erro}>
       <Filtro acao="/" filtro={props.filtro} />
       <Lista id="rascunhos" titulo="Rascunhos" roteiros={props.rascunhos} />
       <Lista id="aprovados" titulo="Aprovados" roteiros={props.aprovados} />
@@ -123,29 +161,20 @@ export function PaginaInicial(props: Inicial) {
   );
 }
 
-type Arquivados = { arquivados: RoteiroListado[]; filtro: Filtragem };
+type Arquivados = { arquivados: Cartao[]; filtro: Filtragem };
 
 export function PaginaArquivados({ arquivados, filtro }: Arquivados) {
   return (
-    <Pagina titulo="Arquivados">
+    <Pagina titulo="Arquivados" secao="/arquivados">
       <Filtro acao="/arquivados" filtro={filtro} />
-      {arquivados.length === 0 && <p>Nenhum roteiro.</p>}
-      <ul>
-        {arquivados.map((r) => (
-          <li key={r.id}>
-            <span>{r.titulo}</span>
-            <span>{r.rotulo}</span>
-            <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
-            <Botao acao={`/roteiros/${r.id}/desarquivar`} rotulo="Desarquivar" />
-          </li>
-        ))}
-      </ul>
+      <Cartoes roteiros={arquivados} />
     </Pagina>
   );
 }
 
 export interface Formulario {
   titulo: string;
+  secao: Secao;
   acao: string;
   valores: DadosRoteiro;
   contagem: Contagem;
@@ -155,9 +184,9 @@ export interface Formulario {
 }
 
 export function PaginaFormulario(props: Formulario) {
-  const { titulo, acao, valores, contagem, salvo, erro, canais } = props;
+  const { titulo, secao, acao, valores, contagem, salvo, erro, canais } = props;
   return (
-    <Pagina titulo={titulo} erro={erro}>
+    <Pagina titulo={titulo} secao={secao} erro={erro}>
       {salvo && <p>Estado: {salvo.estado}</p>}
       <form method="post" action={acao}>
         <label htmlFor="canal">Canal</label>
@@ -171,7 +200,9 @@ export function PaginaFormulario(props: Formulario) {
         </p>
         <label htmlFor="fonte">Link da fonte (opcional)</label>
         <input id="fonte" name="fonte" defaultValue={valores.fonte} />
-        <button type="submit">Salvar</button>
+        <button type="submit" className="principal">
+          Salvar
+        </button>
       </form>
       {salvo && (
         <>
@@ -189,7 +220,7 @@ export function PaginaFormulario(props: Formulario) {
 
 export function PaginaArquivado({ roteiro }: { roteiro: Roteiro }) {
   return (
-    <Pagina titulo={roteiro.titulo}>
+    <Pagina titulo={roteiro.titulo} secao="/arquivados">
       <p>Este roteiro está arquivado. Desarquive para editar.</p>
       <p className="texto">{roteiro.texto}</p>
       <Botao acao={`/roteiros/${roteiro.id}/desarquivar`} rotulo="Desarquivar" />
@@ -209,7 +240,7 @@ export interface Revisao {
 export function PaginaRevisao(props: Revisao) {
   const { roteiro, frases, versao, impedimento, erro, canal } = props;
   return (
-    <Pagina titulo={`Revisão: ${roteiro.titulo}`} erro={erro}>
+    <Pagina titulo={`Revisão: ${roteiro.titulo}`} secao="/" erro={erro}>
       <p>Canal: {canal}</p>
       {roteiro.fonte && <p>Fonte: {roteiro.fonte}</p>}
       <ol>
@@ -222,7 +253,9 @@ export function PaginaRevisao(props: Revisao) {
       ) : (
         <form method="post" action={`/roteiros/${roteiro.id}/aprovar`}>
           <input type="hidden" name="versao" value={versao} />
-          <button type="submit">Aprovar</button>
+          <button type="submit" className="principal">
+          Aprovar
+        </button>
         </form>
       )}
       <p>

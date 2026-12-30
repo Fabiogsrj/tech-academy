@@ -42,7 +42,7 @@ function Logo({ canal }: { canal: CanalListado }) {
 
 function DoTenant({ tenant }: { tenant: TenantListado }) {
   return (
-    <section>
+    <section className="caixa">
       <h2>{tenant.nome}</h2>
       <Nome
         id={`tenant-${tenant.id}`}
@@ -75,7 +75,7 @@ function DoTenant({ tenant }: { tenant: TenantListado }) {
 
 export function PaginaTenants({ tenants, erro }: { tenants: TenantListado[]; erro?: string }) {
   return (
-    <Pagina titulo="Tenants e canais" erro={erro}>
+    <Pagina titulo="Tenants e canais" secao="/tenants" erro={erro}>
       {tenants.map((tenant) => (
         <DoTenant key={tenant.id} tenant={tenant} />
       ))}
@@ -85,7 +85,9 @@ export function PaginaTenants({ tenants, erro }: { tenants: TenantListado[]; err
         <input id="nome" name="nome" />
         <label htmlFor="canal">Nome do primeiro canal</label>
         <input id="canal" name="canal" />
-        <button type="submit">Criar tenant</button>
+        <button type="submit" className="principal">
+          Criar tenant
+        </button>
       </form>
     </Pagina>
   );

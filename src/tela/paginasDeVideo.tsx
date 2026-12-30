@@ -40,7 +40,7 @@ function Versoes({ versoes }: { versoes: Versao[] }) {
       {versoes.length === 0 && <p>Nenhum vídeo.</p>}
       <ul id="videos">
         {versoes.map((v) => (
-          <li key={v.id}>
+          <li key={v.id} className="cartao video">
             <span>
               <a href={`/roteiros/${v.roteiro}/videos`}>{v.titulo}</a>
             </span>
@@ -67,7 +67,7 @@ function Versoes({ versoes }: { versoes: Versao[] }) {
 
 export function PaginaVideos({ versoes, atualizarEm, erro }: Lista) {
   return (
-    <Pagina titulo="Vídeos" erro={erro} atualizarEm={atualizarEm}>
+    <Pagina titulo="Vídeos" secao="/videos" erro={erro} atualizarEm={atualizarEm}>
       <Versoes versoes={versoes} />
     </Pagina>
   );
@@ -85,7 +85,9 @@ function Pedir({ roteiro, vozes }: { roteiro: Roteiro; vozes: string[] }) {
           </option>
         ))}
       </select>
-      <button type="submit">Pedir vídeo</button>
+      <button type="submit" className="principal">
+          Pedir vídeo
+        </button>
     </form>
   );
 }
@@ -95,7 +97,12 @@ type DoRoteiro = Lista & { roteiro: Roteiro; podePedir: boolean; vozes: string[]
 export function PaginaVideosDoRoteiro(props: DoRoteiro) {
   const { roteiro, podePedir, vozes } = props;
   return (
-    <Pagina titulo={`Vídeos: ${roteiro.titulo}`} erro={props.erro} atualizarEm={props.atualizarEm}>
+    <Pagina
+      titulo={`Vídeos: ${roteiro.titulo}`}
+      secao="/videos"
+      erro={props.erro}
+      atualizarEm={props.atualizarEm}
+    >
       {podePedir ? (
         <Pedir roteiro={roteiro} vozes={vozes} />
       ) : (
@@ -108,7 +115,7 @@ export function PaginaVideosDoRoteiro(props: DoRoteiro) {
 
 export function PaginaAssistir({ versao }: { versao: Versao }) {
   return (
-    <Pagina titulo={versao.titulo}>
+    <Pagina titulo={versao.titulo} secao="/videos">
       <p>
         {versao.data} · voz {versao.voz}
       </p>
@@ -124,7 +131,7 @@ export function PaginaAssistir({ versao }: { versao: Versao }) {
 
 export function PaginaApagar({ versao }: { versao: Versao }) {
   return (
-    <Pagina titulo="Apagar vídeo">
+    <Pagina titulo="Apagar vídeo" secao="/videos">
       <p>
         Apagar a versão de {versao.data}, voz {versao.voz}, de “{versao.titulo}”? O arquivo não
         poderá ser recuperado.
@@ -139,19 +146,21 @@ export function PaginaApagar({ versao }: { versao: Versao }) {
 
 export function PaginaPronuncia({ entradas, erro }: { entradas: Entrada[]; erro?: string }) {
   return (
-    <Pagina titulo="Pronúncia" erro={erro}>
+    <Pagina titulo="Pronúncia" secao="/pronuncia" erro={erro}>
       <p>Vale para a voz nas próximas gerações; a legenda mantém a grafia do roteiro.</p>
       <form method="post" action="/pronuncia">
         <label htmlFor="escrito">Como se escreve</label>
         <input id="escrito" name="escrito" />
         <label htmlFor="falar">Como falar</label>
         <input id="falar" name="falar" />
-        <button type="submit">Cadastrar</button>
+        <button type="submit" className="principal">
+          Cadastrar
+        </button>
       </form>
       {entradas.length === 0 && <p>Nenhuma entrada.</p>}
       <ul>
         {entradas.map((e) => (
-          <li key={e.escrito}>
+          <li key={e.escrito} className="cartao entrada">
             <span>
               {e.escrito} → {e.falar}
             </span>
