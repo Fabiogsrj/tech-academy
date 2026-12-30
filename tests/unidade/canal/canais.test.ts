@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { abrirCanais, ErroDeCanal, type Canais } from "../../../src/canal/canais.js";
 import { ErroDeRoteiro } from "../../../src/roteiro/roteiro.js";
+import { abrirRoteiros } from "../../../src/roteiro/roteiros.js";
 
 describe("abrirCanais", () => {
   let pasta: string;
@@ -74,5 +75,18 @@ describe("abrirCanais", () => {
   it("não sobrescreve um arquivo de formato desconhecido", () => {
     writeFileSync(join(pasta, "tenants.json"), "{}");
     expect(() => canais.criarTenant("A", "B")).toThrow("formato desconhecido");
+  });
+});
+
+describe("roteiro e canal", () => {
+  it("recusa editar para um canal que não existe, sem gravar", () => {
+    const pasta = mkdtempSync(join(tmpdir(), "canais-r-"));
+    const roteiros = abrirRoteiros(pasta);
+    const roteiro = roteiros.criar({ titulo: "T", texto: "Um." });
+    expect(() => roteiros.editar(roteiro.id, { ...roteiro, canal: "x" })).toThrow(
+      "canal não encontrado",
+    );
+    expect(roteiros.listar()).toEqual([roteiro]);
+    rmSync(pasta, { recursive: true, force: true });
   });
 });
