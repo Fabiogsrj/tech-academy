@@ -1,12 +1,22 @@
-// Criar e renomear tenants e canais.
+// Criar e renomear tenants e canais, e cuidar da logo de cada canal.
 import { ErroDeCanal } from "../canal/canais.js";
+import { LOGO_GRANDE } from "../canal/logos.js";
 import { PaginaTenants } from "./paginasDeTenants.js";
 import { pagina, redirecionar, type Resposta } from "./respostas.js";
 import type { Pedido } from "./rotas.js";
 
-function tenants({ canais }: Pedido, erro?: string): Resposta {
-  return pagina(PaginaTenants, { tenants: canais.listar(), erro }, erro ? 422 : 200);
+type DosTenants = Pick<Pedido, "canais" | "logos">;
+
+function tenants({ canais, logos }: DosTenants, erro?: string): Resposta {
+  const listados = canais.listar().map((tenant) => ({
+    ...tenant,
+    canais: tenant.canais.map((c) => ({ ...c, temLogo: logos.de(c.id) !== undefined })),
+  }));
+  return pagina(PaginaTenants, { tenants: listados, erro }, erro ? 422 : 200);
 }
+
+// O envio passou tanto do limite que nem foi guardado para ler.
+export const logoGrandeDemais = (pedido: DosTenants) => tenants(pedido, LOGO_GRANDE);
 
 function mudar(pedido: Pedido, acao: () => void): Resposta {
   try {
@@ -32,6 +42,10 @@ const ALTERACOES: Partial<Record<string, Alteracao>> = {
     pedido.canais.criarCanal(id, campo(pedido, "nome"));
   },
   "/canais/:id": (pedido, id) => pedido.canais.renomearCanal(id, campo(pedido, "nome")),
+  // A busca recusa um canal que não existe antes de o id virar nome de arquivo.
+  "/canais/:id/logo": (pedido, id) =>
+    pedido.logos.guardar(pedido.canais.buscar(id).id, pedido.logo ?? Buffer.alloc(0)),
+  "/canais/:id/logo/remover": (pedido, id) => pedido.logos.remover(pedido.canais.buscar(id).id),
 };
 
 // Devolve undefined quando o caminho não é de tenant nem de canal.
@@ -41,7 +55,7 @@ export function responderTenants(
   caminho: string,
 ): Resposta | undefined {
   if (metodo === "GET") return caminho === "/tenants" ? tenants(pedido) : undefined;
-  const partes = /^\/(tenants|canais)\/([^/]+)(\/canais)?$/.exec(caminho);
+  const partes = /^\/(tenants|canais)\/([^/]+)(\/canais|\/logo|\/logo\/remover)?$/.exec(caminho);
   const chave = partes ? `/${partes[1]}/:id${partes[3] ?? ""}` : caminho;
   const alterar = ALTERACOES[chave];
   if (metodo !== "POST" || !alterar) return undefined;

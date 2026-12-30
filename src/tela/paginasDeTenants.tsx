@@ -1,6 +1,7 @@
 // Só desenho da página de tenants e canais.
-import type { Tenant } from "../canal/canais.js";
-import { Pagina } from "./paginas.js";
+import { Fragment } from "react";
+import type { Canal, Tenant } from "../canal/canais.js";
+import { Botao, Pagina } from "./paginas.js";
 
 interface Nome {
   id: string;
@@ -20,7 +21,26 @@ function Nome({ id, acao, rotulo, botao, valor }: Nome) {
   );
 }
 
-function DoTenant({ tenant }: { tenant: Tenant }) {
+type CanalListado = Canal & { temLogo: boolean };
+type TenantListado = Omit<Tenant, "canais"> & { canais: CanalListado[] };
+
+function Logo({ canal }: { canal: CanalListado }) {
+  const id = `logo-${canal.id}`;
+  return (
+    <>
+      <form method="post" action={`/canais/${canal.id}/logo`} encType="multipart/form-data">
+        <label htmlFor={id}>
+          Logo de {canal.nome} (PNG ou JPG, até 2 MB): {canal.temLogo ? "escolhida" : "nenhuma"}
+        </label>
+        <input id={id} name="logo" type="file" accept="image/png,image/jpeg" />
+        <button type="submit">{canal.temLogo ? "Trocar logo" : "Escolher logo"}</button>
+      </form>
+      {canal.temLogo && <Botao acao={`/canais/${canal.id}/logo/remover`} rotulo="Remover logo" />}
+    </>
+  );
+}
+
+function DoTenant({ tenant }: { tenant: TenantListado }) {
   return (
     <section>
       <h2>{tenant.nome}</h2>
@@ -32,14 +52,16 @@ function DoTenant({ tenant }: { tenant: Tenant }) {
         valor={tenant.nome}
       />
       {tenant.canais.map((canal) => (
-        <Nome
-          key={canal.id}
-          id={`canal-${canal.id}`}
-          acao={`/canais/${canal.id}`}
-          rotulo="Nome do canal"
-          botao="Renomear canal"
-          valor={canal.nome}
-        />
+        <Fragment key={canal.id}>
+          <Nome
+            id={`canal-${canal.id}`}
+            acao={`/canais/${canal.id}`}
+            rotulo="Nome do canal"
+            botao="Renomear canal"
+            valor={canal.nome}
+          />
+          <Logo canal={canal} />
+        </Fragment>
       ))}
       <Nome
         id={`novo-${tenant.id}`}
@@ -51,7 +73,7 @@ function DoTenant({ tenant }: { tenant: Tenant }) {
   );
 }
 
-export function PaginaTenants({ tenants, erro }: { tenants: Tenant[]; erro?: string }) {
+export function PaginaTenants({ tenants, erro }: { tenants: TenantListado[]; erro?: string }) {
   return (
     <Pagina titulo="Tenants e canais" erro={erro}>
       {tenants.map((tenant) => (

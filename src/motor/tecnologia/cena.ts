@@ -34,6 +34,8 @@ export interface Cena {
   codigo?: Elemento;
   bloco?: Bloco;
   legenda?: Elemento;
+  // O arquivo da logo, na tela final.
+  logo?: string;
 }
 
 export function metadados({ quadros }: Plano) {
@@ -58,7 +60,12 @@ export function cenaNo(plano: Plano, quadro: number): Cena {
     codigo: visivel(plano.codigos),
     bloco: ilustracao && desenhar(ilustracao, quadro),
     legenda: visivel(plano.legendas),
+    logo: logoNo(plano, quadro),
   };
+}
+
+function logoNo({ logo }: Plano, quadro: number): string | undefined {
+  return logo && quadro >= logo.de ? logo.arquivo : undefined;
 }
 
 // Fração já feita no quadro: tudo em até 1 s, ou na primeira metade do tempo se

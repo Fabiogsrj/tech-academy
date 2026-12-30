@@ -26,6 +26,11 @@ de um roteiro aprovado o devolve a rascunho. O que já existia fica no tenant
 "Padrão", canal "Padrão". Não se apaga tenant nem canal. Os cadastros ficam em
 `dados/tenants.json`.
 
+Na mesma página, cada canal pode ter uma logo (PNG ou JPG de até 2 MB), guardada
+em `dados/logos/`. Os vídeos gerados depois disso terminam com 2 segundos da logo
+ao centro, sem fala, além do limite de 60 s da narração. Trocar ou remover a logo
+não muda vídeos já gerados.
+
 ## Vídeos
 Num roteiro aprovado, o link **Vídeos** pede uma versão com a voz escolhida. A
 fila gera um por vez; os MP4 ficam em `videos/` e a fila e o dicionário de

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { abrirLogos } from "../canal/logos.js";
 import { abrirDicionario } from "../narracao/dicionario.js";
 import { listarVozes } from "../narracao/vozes.js";
 import { canalDe } from "../roteiro/roteiro.js";
@@ -30,6 +31,7 @@ export function criarEstudio(opcoes: Opcoes) {
   const { pastaDeVozes = "vozes", agora = () => new Date(), avisar = console.error } = opcoes;
   const videos = abrirVideos(pasta);
   const dicionario = abrirDicionario(pasta);
+  const logos = abrirLogos(pasta);
   const caminhoDe = (id: string) => join(pastaDeVideos, `${id}.mp4`);
   let trabalho: Promise<void> | undefined;
 
@@ -45,15 +47,16 @@ export function criarEstudio(opcoes: Opcoes) {
     try {
       const roteiro = roteiros.buscar(video.roteiro);
       const { titulo, texto, fonte } = roteiro;
+      const canal = canalDe(roteiro);
       await gerar({
         roteiro,
         voz: video.voz,
         destino: caminhoDe(video.id),
         dicionario: dicionario.ler(),
         pastaDeVozes,
+        logo: logos.de(canal),
       });
       const conteudo = { titulo, texto, fonte };
-      const canal = canalDe(roteiro);
       videos.atualizar({ ...video, estado: "pronto", conteudo, canal });
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : String(erro);

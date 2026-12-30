@@ -1,4 +1,5 @@
 import type { Canais } from "../canal/canais.js";
+import type { Logos } from "../canal/logos.js";
 import { canalDe, ErroDeRoteiro, type DadosRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import type { Roteiros } from "../roteiro/roteiros.js";
 import type { Estudio } from "../video/estudio.js";
@@ -27,9 +28,12 @@ export interface Pedido {
   roteiros: Roteiros;
   estudio: Estudio;
   canais: Canais;
+  logos: Logos;
   consulta: URLSearchParams;
   campos: URLSearchParams;
   intervalo?: string;
+  // O arquivo enviado no formulário da logo.
+  logo?: Buffer;
 }
 
 // Só erros de regra viram mensagem na tela; o resto (disco, arquivo corrompido)

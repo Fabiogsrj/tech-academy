@@ -1,3 +1,4 @@
+import { extname } from "node:path";
 import type { Narracao, Trecho } from "../../narracao/narrar.js";
 import { codigosDe, semCrases } from "../../roteiro/codigo.js";
 import { ilustrar, type Ilustracao } from "./ilustracao.js";
@@ -20,6 +21,13 @@ export interface AudioDoPlano {
   de: number;
 }
 
+// A tela final: a partir do quadro "de", até o fim do vídeo.
+export interface LogoDoPlano {
+  origem: string;
+  arquivo: string;
+  de: number;
+}
+
 // "type" e não "interface": o Remotion exige props compatíveis com Record.
 export type Plano = {
   quadros: number;
@@ -28,7 +36,10 @@ export type Plano = {
   ilustracoes: Ilustracao[];
   legendas: Momento[];
   audios: AudioDoPlano[];
+  logo?: LogoDoPlano;
 };
+
+const SEGUNDOS_DA_LOGO = 2;
 
 const quadro = (segundos: number) => Math.round(segundos * QUADROS_POR_SEGUNDO);
 
@@ -36,12 +47,17 @@ const quadro = (segundos: number) => Math.round(segundos * QUADROS_POR_SEGUNDO);
 const totalDeQuadros = (segundos: number) =>
   Math.ceil(segundos * QUADROS_POR_SEGUNDO - 1e-6);
 
-export function planejar(titulo: string, { duracao, trechos }: Narracao): Plano {
+export function planejar(
+  titulo: string,
+  { duracao, trechos }: Narracao,
+  logo?: string,
+): Plano {
+  // Os quadros da narração; a tela da logo vem depois deles.
   const quadros = totalDeQuadros(duracao);
   // Legenda, código e bloco visual são só do texto, nunca do título.
   const doTexto = trechos.filter((trecho) => !trecho.titulo);
   return {
-    quadros,
+    ...comTelaFinal(quadros, logo),
     titulo: {
       de: 0,
       ate: fimDoTitulo(trechos),
@@ -55,6 +71,14 @@ export function planejar(titulo: string, { duracao, trechos }: Narracao): Plano 
       arquivo: `frase-${indice + 1}.wav`,
       de: quadro(trecho.inicio),
     })),
+  };
+}
+
+function comTelaFinal(narracao: number, logo?: string): Pick<Plano, "quadros" | "logo"> {
+  if (!logo) return { quadros: narracao };
+  return {
+    quadros: narracao + SEGUNDOS_DA_LOGO * QUADROS_POR_SEGUNDO,
+    logo: { origem: logo, arquivo: `logo${extname(logo)}`, de: narracao },
   };
 }
 
