@@ -10,7 +10,7 @@ interface Canal {
 
 function Conexao({ id, rotulo, conectado, autorizar }: Canal) {
   return (
-    <section>
+    <section className="caixa">
       <h2>{rotulo}</h2>
       <p>{conectado ? "Canal conectado." : "Canal não conectado."}</p>
       {autorizar ? (
@@ -73,7 +73,9 @@ export function PaginaConfirmarEnvio(props: Confirmacao) {
             <span>Este vídeo já foi enviado. Confirmo que quero criar outra cópia.</span>
           </p>
         )}
-        <button type="submit">Enviar</button>
+        <button type="submit" className="principal">
+          Enviar
+        </button>
       </form>
       <p>
         <a href={`/roteiros/${props.roteiro}/videos`}>Cancelar</a>

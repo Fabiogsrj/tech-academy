@@ -40,7 +40,7 @@ function Versoes({ versoes }: { versoes: Versao[] }) {
       {versoes.length === 0 && <p>Nenhum vídeo.</p>}
       <ul id="videos">
         {versoes.map((v) => (
-          <li key={v.id}>
+          <li key={v.id} className="cartao video">
             <span>
               <a href={`/roteiros/${v.roteiro}/videos`}>{v.titulo}</a>
             </span>
@@ -85,7 +85,9 @@ function Pedir({ roteiro, vozes }: { roteiro: Roteiro; vozes: string[] }) {
           </option>
         ))}
       </select>
-      <button type="submit">Pedir vídeo</button>
+      <button type="submit" className="principal">
+          Pedir vídeo
+        </button>
     </form>
   );
 }
@@ -151,12 +153,14 @@ export function PaginaPronuncia({ entradas, erro }: { entradas: Entrada[]; erro?
         <input id="escrito" name="escrito" />
         <label htmlFor="falar">Como falar</label>
         <input id="falar" name="falar" />
-        <button type="submit">Cadastrar</button>
+        <button type="submit" className="principal">
+          Cadastrar
+        </button>
       </form>
       {entradas.length === 0 && <p>Nenhuma entrada.</p>}
       <ul>
         {entradas.map((e) => (
-          <li key={e.escrito}>
+          <li key={e.escrito} className="cartao entrada">
             <span>
               {e.escrito} → {e.falar}
             </span>

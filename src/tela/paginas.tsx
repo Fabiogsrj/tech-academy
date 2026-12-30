@@ -200,7 +200,9 @@ export function PaginaFormulario(props: Formulario) {
         </p>
         <label htmlFor="fonte">Link da fonte (opcional)</label>
         <input id="fonte" name="fonte" defaultValue={valores.fonte} />
-        <button type="submit">Salvar</button>
+        <button type="submit" className="principal">
+          Salvar
+        </button>
       </form>
       {salvo && (
         <>
@@ -251,7 +253,9 @@ export function PaginaRevisao(props: Revisao) {
       ) : (
         <form method="post" action={`/roteiros/${roteiro.id}/aprovar`}>
           <input type="hidden" name="versao" value={versao} />
-          <button type="submit">Aprovar</button>
+          <button type="submit" className="principal">
+          Aprovar
+        </button>
         </form>
       )}
       <p>
