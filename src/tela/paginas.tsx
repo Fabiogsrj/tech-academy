@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { DadosRoteiro, Roteiro } from "../roteiro/roteiro.js";
 import type { Contagem } from "./contagem.js";
+import type { filtroDaLista, Opcao, RoteiroListado } from "./modelos.js";
 
 interface Moldura {
   titulo: string;
@@ -25,7 +26,8 @@ export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
         <nav>
           <a href="/">Roteiros</a> <a href="/arquivados">Arquivados</a>{" "}
           <a href="/roteiros/novo">Novo roteiro</a> <a href="/videos">Vídeos</a>{" "}
-          <a href="/pronuncia">Pronúncia</a> <a href="/youtube">YouTube</a>
+          <a href="/pronuncia">Pronúncia</a> <a href="/youtube">YouTube</a>{" "}
+          <a href="/tenants">Tenants</a>
         </nav>
         <h1>{titulo}</h1>
         {erro && (
@@ -39,15 +41,52 @@ export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
   );
 }
 
-export function Botao({ acao, rotulo }: { acao: string; rotulo: string }) {
+export function Botao({ acao, rotulo, canal }: { acao: string; rotulo: string; canal?: string }) {
   return (
     <form method="post" action={acao}>
+      {canal && <input type="hidden" name="canal" value={canal} />}
       <button type="submit">{rotulo}</button>
     </form>
   );
 }
 
-function Lista({ id, titulo, roteiros }: { id: string; titulo: string; roteiros: Roteiro[] }) {
+interface Selecao {
+  nome: string;
+  opcoes: Opcao[];
+  escolhido?: string;
+  vazio: string;
+}
+
+function Selecao({ nome, opcoes, escolhido, vazio }: Selecao) {
+  return (
+    <select id={nome} name={nome} defaultValue={escolhido ?? ""}>
+      <option value="">{vazio}</option>
+      {opcoes.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.rotulo}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+type Filtragem = ReturnType<typeof filtroDaLista>;
+
+function Filtro({ acao, filtro }: { acao: string; filtro: Filtragem }) {
+  return (
+    <form method="get" action={acao}>
+      <label htmlFor="tenant">Tenant</label>
+      <Selecao nome="tenant" opcoes={filtro.tenants} escolhido={filtro.tenant} vazio="Todos" />
+      <label htmlFor="canal">Canal</label>
+      <Selecao nome="canal" opcoes={filtro.canais} escolhido={filtro.canal} vazio="Todos" />
+      <button type="submit">Filtrar</button>
+    </form>
+  );
+}
+
+type DaLista = { id: string; titulo: string; roteiros: RoteiroListado[] };
+
+function Lista({ id, titulo, roteiros }: DaLista) {
   return (
     <section id={id}>
       <h2>{titulo}</h2>
@@ -56,6 +95,7 @@ function Lista({ id, titulo, roteiros }: { id: string; titulo: string; roteiros:
         {roteiros.map((r) => (
           <li key={r.id}>
             <a href={`/roteiros/${r.id}`}>{r.titulo}</a>
+            <span>{r.rotulo}</span>
             <a href={`/roteiros/${r.id}/revisao`}>Revisar</a>
             <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
             <Botao acao={`/roteiros/${r.id}/arquivar`} rotulo="Arquivar" />
@@ -66,23 +106,35 @@ function Lista({ id, titulo, roteiros }: { id: string; titulo: string; roteiros:
   );
 }
 
-export function PaginaInicial(props: { rascunhos: Roteiro[]; aprovados: Roteiro[]; erro?: string }) {
+interface Inicial {
+  rascunhos: RoteiroListado[];
+  aprovados: RoteiroListado[];
+  filtro: Filtragem;
+  erro?: string;
+}
+
+export function PaginaInicial(props: Inicial) {
   return (
     <Pagina titulo="Roteiros" erro={props.erro}>
+      <Filtro acao="/" filtro={props.filtro} />
       <Lista id="rascunhos" titulo="Rascunhos" roteiros={props.rascunhos} />
       <Lista id="aprovados" titulo="Aprovados" roteiros={props.aprovados} />
     </Pagina>
   );
 }
 
-export function PaginaArquivados({ arquivados }: { arquivados: Roteiro[] }) {
+type Arquivados = { arquivados: RoteiroListado[]; filtro: Filtragem };
+
+export function PaginaArquivados({ arquivados, filtro }: Arquivados) {
   return (
     <Pagina titulo="Arquivados">
+      <Filtro acao="/arquivados" filtro={filtro} />
       {arquivados.length === 0 && <p>Nenhum roteiro.</p>}
       <ul>
         {arquivados.map((r) => (
           <li key={r.id}>
             <span>{r.titulo}</span>
+            <span>{r.rotulo}</span>
             <a href={`/roteiros/${r.id}/videos`}>Vídeos</a>
             <Botao acao={`/roteiros/${r.id}/desarquivar`} rotulo="Desarquivar" />
           </li>
@@ -99,13 +151,17 @@ export interface Formulario {
   contagem: Contagem;
   salvo?: Roteiro;
   erro?: string;
+  canais: Opcao[];
 }
 
-export function PaginaFormulario({ titulo, acao, valores, contagem, salvo, erro }: Formulario) {
+export function PaginaFormulario(props: Formulario) {
+  const { titulo, acao, valores, contagem, salvo, erro, canais } = props;
   return (
     <Pagina titulo={titulo} erro={erro}>
       {salvo && <p>Estado: {salvo.estado}</p>}
       <form method="post" action={acao}>
+        <label htmlFor="canal">Canal</label>
+        <Selecao nome="canal" opcoes={canais} escolhido={valores.canal} vazio="Escolha o canal" />
         <label htmlFor="titulo">Título</label>
         <input id="titulo" name="titulo" defaultValue={valores.titulo} />
         <label htmlFor="texto">Texto</label>
@@ -147,11 +203,14 @@ export interface Revisao {
   versao: string;
   impedimento?: string;
   erro?: string;
+  canal: string;
 }
 
-export function PaginaRevisao({ roteiro, frases, versao, impedimento, erro }: Revisao) {
+export function PaginaRevisao(props: Revisao) {
+  const { roteiro, frases, versao, impedimento, erro, canal } = props;
   return (
     <Pagina titulo={`Revisão: ${roteiro.titulo}`} erro={erro}>
+      <p>Canal: {canal}</p>
       {roteiro.fonte && <p>Fonte: {roteiro.fonte}</p>}
       <ol>
         {frases.map((frase, posicao) => (

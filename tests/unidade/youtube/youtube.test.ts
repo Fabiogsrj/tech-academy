@@ -198,19 +198,19 @@ describe("o que fica em dados/youtube", () => {
   it("guarda só para o dono, mesmo em pasta aberta, e apaga", () => {
     gravar("autorizacao.json.tmp", "resto de uma queda");
     const guardado = abrirGuardado(pasta);
-    expect(guardado.autorizacao()).toBeUndefined();
-    guardado.autorizar("r");
-    expect(guardado.autorizacao()).toBe("r");
+    expect(guardado.autorizacao("padrao")).toBeUndefined();
+    guardado.autorizar("padrao", "r");
+    expect(guardado.autorizacao("padrao")).toBe("r");
     expect(statSync(arquivo("autorizacao.json")).mode & 0o777).toBe(0o600);
     expect(statSync(join(pasta, "youtube")).mode & 0o777).toBe(0o700);
-    guardado.desautorizar();
-    guardado.desautorizar();
-    expect(guardado.autorizacao()).toBeUndefined();
+    guardado.desautorizar("padrao");
+    guardado.desautorizar("padrao");
+    expect(guardado.autorizacao("padrao")).toBeUndefined();
   });
 
   it("cria a pasta se preciso", () => {
-    abrirGuardado(join(pasta, "nova")).autorizar("r");
-    expect(abrirGuardado(join(pasta, "nova")).autorizacao()).toBe("r");
+    abrirGuardado(join(pasta, "nova")).autorizar("padrao", "r");
+    expect(abrirGuardado(join(pasta, "nova")).autorizacao("padrao")).toBe("r");
   });
 });
 
@@ -229,7 +229,7 @@ describe("envio", () => {
     const dados = { installed: { client_id: "a", client_secret: "b" } };
     writeFileSync(join(pasta, "youtube", "cliente.json"), JSON.stringify(dados));
     writeFileSync(join(pasta, "v.mp4"), "mp4");
-    abrirGuardado(pasta).autorizar("r");
+    abrirGuardado(pasta).autorizar("padrao", "r");
   });
   afterEach(() => rmSync(pasta, { recursive: true, force: true }));
 
@@ -274,7 +274,7 @@ describe("envio", () => {
       { estado: "enviado", youtubeId: "antigo" },
       { estado: "falhou", motivo: "cota" },
     ]);
-    expect(youtube.conectado()).toBe(true);
+    expect(youtube.conectado("padrao")).toBe(true);
     expect(() => youtube.enviar("v", false)).toThrow("outra cópia");
   });
 
@@ -294,10 +294,10 @@ describe("envio", () => {
     google.opcoes.autorizacaoRecusada = true;
     const youtube = abrir();
     youtube.enviar("v", false);
-    abrirGuardado(pasta).autorizar("nova");
+    abrirGuardado(pasta).autorizar("padrao", "nova");
     await youtube.parado();
     expect(envios()![0]!.reconectar).toBe(true);
-    expect(abrirGuardado(pasta).autorizacao()).toBe("nova");
+    expect(abrirGuardado(pasta).autorizacao("padrao")).toBe("nova");
   });
 
   it("erro ao registrar é avisado", async () => {
@@ -319,16 +319,16 @@ describe("envio", () => {
   });
 
   const concluir = async (youtube: ReturnType<typeof abrir>, resposta: string) => {
-    const estado = new URL(youtube.conectar(pedido.retorno)).searchParams.get("state");
+    const estado = new URL(youtube.conectar("padrao", pedido.retorno)).searchParams.get("state");
     await youtube.concluir(new URLSearchParams(`state=${estado}&${resposta}`));
     return estado;
   };
 
   it("recusa na página do Google não guarda nada", async () => {
-    abrirGuardado(pasta).desautorizar();
+    abrirGuardado(pasta).desautorizar("padrao");
     const youtube = abrir();
     await expect(concluir(youtube, "error=access_denied")).rejects.toThrow("não foi autorizado");
-    expect(youtube.conectado()).toBe(false);
+    expect(youtube.conectado("padrao")).toBe(false);
   });
 
   it("cada resposta de autorização vale uma vez", async () => {
@@ -340,10 +340,10 @@ describe("envio", () => {
 
   it("desconectar cancela a autorização pedida", async () => {
     const youtube = abrir();
-    const estado = new URL(youtube.conectar(pedido.retorno)).searchParams.get("state");
-    youtube.desconectar();
+    const estado = new URL(youtube.conectar("padrao", pedido.retorno)).searchParams.get("state");
+    youtube.desconectar("padrao");
     const resposta = new URLSearchParams(`state=${estado}&code=c`);
     await expect(youtube.concluir(resposta)).rejects.toThrow("não corresponde");
-    expect(youtube.conectado()).toBe(false);
+    expect(youtube.conectado("padrao")).toBe(false);
   });
 });

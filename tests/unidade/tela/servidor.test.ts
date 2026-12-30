@@ -49,12 +49,12 @@ describe("servidor da tela", () => {
   const criar = (titulo = "Título") => roteiros.criar({ titulo, texto: "Texto." });
 
   it("cria e edita, levando para a página do roteiro", async () => {
-    const criado = await enviar("/roteiros", { titulo: "Novo", texto: "a\r\nb" });
+    const criado = await enviar("/roteiros", { titulo: "Novo", texto: "a\r\nb", canal: "padrao" });
     const [roteiro] = roteiros.listar();
     expect(criado).toMatchObject({ status: 303, destino: `/roteiros/${roteiro!.id}` });
     expect(roteiro).toMatchObject({ titulo: "Novo", texto: "a\nb" });
 
-    const editado = await enviar(`/roteiros/${roteiro!.id}`, { titulo: "Editado", texto: "c" });
+    const editado = await enviar(`/roteiros/${roteiro!.id}`, { titulo: "Editado", texto: "c", canal: "padrao" });
     expect(editado).toMatchObject({ status: 303, destino: `/roteiros/${roteiro!.id}` });
     expect(roteiros.buscar(roteiro!.id).titulo).toBe("Editado");
   });
@@ -62,7 +62,7 @@ describe("servidor da tela", () => {
   it("salvar um aprovado sem mudar nada o mantém aprovado", async () => {
     const { id } = roteiros.criar({ titulo: "T", texto: "a\nb" });
     roteiros.aprovar(id);
-    await enviar(`/roteiros/${id}`, { titulo: "T", texto: "a\r\nb" });
+    await enviar(`/roteiros/${id}`, { titulo: "T", texto: "a\r\nb", canal: "padrao" });
     expect(roteiros.buscar(id).estado).toBe("aprovado");
   });
 
@@ -83,7 +83,7 @@ describe("servidor da tela", () => {
   it("não edita um arquivado, mas devolve o que foi digitado", async () => {
     const { id } = criar();
     roteiros.arquivar(id);
-    const resposta = await enviar(`/roteiros/${id}`, { titulo: "Outro", texto: "Digitado." });
+    const resposta = await enviar(`/roteiros/${id}`, { titulo: "Outro", texto: "Digitado.", canal: "padrao" });
     expect(resposta.status).toBe(422);
     expect(resposta.corpo).toContain("está arquivado");
     expect(resposta.corpo).toContain("Digitado.</textarea>");
@@ -171,8 +171,8 @@ describe("servidor da tela", () => {
   });
 
   it("aceita um envio exatamente no limite", async () => {
-    const sobra = LIMITE_CORPO - "titulo=T&texto=".length;
-    const resposta = await enviar("/roteiros", { titulo: "T", texto: "a".repeat(sobra) });
+    const sobra = LIMITE_CORPO - "canal=padrao&titulo=T&texto=".length;
+    const resposta = await enviar("/roteiros", { canal: "padrao", titulo: "T", texto: "a".repeat(sobra) });
     expect(resposta.status).toBe(303);
   });
 
@@ -180,7 +180,7 @@ describe("servidor da tela", () => {
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
     writeFileSync(join(pasta, "roteiros.json"), "{quebrado");
     expect((await ver("/")).status).toBe(500);
-    expect((await enviar("/roteiros", { titulo: "T", texto: "x" })).status).toBe(500);
+    expect((await enviar("/roteiros", { titulo: "T", texto: "x", canal: "padrao" })).status).toBe(500);
     expect(readFileSync(join(pasta, "roteiros.json"), "utf8")).toBe("{quebrado");
     expect(erro).toHaveBeenCalledTimes(2);
   });

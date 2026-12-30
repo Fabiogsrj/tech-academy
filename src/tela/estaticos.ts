@@ -15,7 +15,7 @@ body { font-family: sans-serif; max-width: 45rem; margin: 1rem auto; padding: 0 
 nav a, li a, li span { margin-right: 1rem; }
 li form { display: inline; }
 label { display: block; margin-top: 1rem; }
-input:not([type="checkbox"]), textarea { width: 100%; box-sizing: border-box; font: inherit; }
+input:not([type="checkbox"]), textarea, select { width: 100%; box-sizing: border-box; font: inherit; }
 button { margin-top: 0.5rem; }
 .texto { white-space: pre-wrap; }
 video { display: block; max-width: 100%; max-height: 80vh; }

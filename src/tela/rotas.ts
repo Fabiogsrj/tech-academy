@@ -1,12 +1,16 @@
-import { ErroDeRoteiro, type DadosRoteiro, type Roteiro } from "../roteiro/roteiro.js";
+import type { Canais } from "../canal/canais.js";
+import { canalDe, ErroDeRoteiro, type DadosRoteiro, type Roteiro } from "../roteiro/roteiro.js";
 import type { Roteiros } from "../roteiro/roteiros.js";
 import type { Estudio } from "../video/estudio.js";
 import { contagem } from "./contagem.js";
 import {
   aprovarRevisado,
   dadosDoFormulario,
+  filtroDaLista,
+  listaDeRoteiros,
+  opcoesDeCanal,
   revisaoDe,
-  separarPorEstado,
+  rotuloDoCanal,
 } from "./modelos.js";
 import {
   PaginaArquivado,
@@ -16,11 +20,14 @@ import {
   PaginaRevisao,
 } from "./paginas.js";
 import { naoEncontrada, pagina, redirecionar, type Resposta } from "./respostas.js";
+import { responderTenants } from "./rotasDeTenants.js";
 import { pedirVideo, responderVideo, videosDoRoteiro } from "./rotasDeVideo.js";
 
 export interface Pedido {
   roteiros: Roteiros;
   estudio: Estudio;
+  canais: Canais;
+  consulta: URLSearchParams;
   campos: URLSearchParams;
   intervalo?: string;
 }
@@ -36,14 +43,30 @@ function tentar(acao: () => Resposta, recusar: (erro: string) => Resposta): Resp
   }
 }
 
-function inicial({ roteiros }: Pedido, erro?: string, status?: number): Resposta {
-  return pagina(PaginaInicial, { ...separarPorEstado(roteiros.listar()), erro }, status);
+// A lista, com o filtro do endereço, e as opções do filtro.
+function listados({ roteiros, canais, consulta }: Pedido) {
+  const escolhido = { tenant: consulta.get("tenant") ?? "", canal: consulta.get("canal") ?? "" };
+  const todos = canais.todos();
+  return {
+    ...listaDeRoteiros(roteiros.listar(), todos, escolhido),
+    filtro: filtroDaLista(canais.listar(), todos, escolhido),
+  };
 }
 
-function formulario(valores: DadosRoteiro, salvo?: Roteiro, erro?: string): Resposta {
+function inicial(pedido: Pedido, erro?: string, status?: number): Resposta {
+  return pagina(PaginaInicial, { ...listados(pedido), erro }, status);
+}
+
+function formulario(
+  { canais }: Pedido,
+  valores: DadosRoteiro,
+  salvo?: Roteiro,
+  erro?: string,
+): Resposta {
   const props = {
     titulo: salvo ? "Editar roteiro" : "Novo roteiro",
     acao: salvo ? `/roteiros/${salvo.id}` : "/roteiros",
+    canais: opcoesDeCanal(canais.todos()),
     valores,
     contagem: contagem(valores.texto),
     salvo,
@@ -61,21 +84,23 @@ function salvar(pedido: Pedido, salvo?: Roteiro): Resposta {
         : pedido.roteiros.criar(dados);
       return redirecionar(`/roteiros/${id}`);
     },
-    (erro) => formulario(dados, salvo, erro),
+    (erro) => formulario(pedido, dados, salvo, erro),
   );
 }
 
-function revisao(roteiro: Roteiro, erro?: string): Resposta {
-  return pagina(PaginaRevisao, { ...revisaoDe(roteiro), erro }, erro ? 409 : 200);
+function revisao({ canais }: Pedido, roteiro: Roteiro, erro?: string): Resposta {
+  const canal = rotuloDoCanal(canais.buscar(canalDe(roteiro)));
+  return pagina(PaginaRevisao, { ...revisaoDe(roteiro), canal, erro }, erro ? 409 : 200);
 }
 
-function aprovar({ roteiros, campos }: Pedido, { id }: Roteiro): Resposta {
+function aprovar(pedido: Pedido, { id }: Roteiro): Resposta {
+  const { roteiros, campos } = pedido;
   return tentar(
     () => {
       aprovarRevisado(roteiros, id, campos.get("versao") ?? "");
       return redirecionar("/");
     },
-    (erro) => revisao(roteiros.buscar(id), erro),
+    (erro) => revisao(pedido, roteiros.buscar(id), erro),
   );
 }
 
@@ -91,20 +116,19 @@ function mudarEstado(pedido: Pedido, acao: () => Roteiro, destino: string): Resp
 
 const GERAIS: Partial<Record<string, (pedido: Pedido) => Resposta>> = {
   "GET /": (pedido) => inicial(pedido),
-  "GET /arquivados": ({ roteiros }) =>
-    pagina(PaginaArquivados, separarPorEstado(roteiros.listar())),
-  "GET /roteiros/novo": () => formulario({ titulo: "", texto: "" }),
+  "GET /arquivados": (pedido) => pagina(PaginaArquivados, listados(pedido)),
+  "GET /roteiros/novo": (pedido) => formulario(pedido, { titulo: "", texto: "" }),
   "POST /roteiros": (pedido) => salvar(pedido),
 };
 
 // Chave: método e o que vem depois de /roteiros/<id>.
 const DE_UM_ROTEIRO: Partial<Record<string, (pedido: Pedido, roteiro: Roteiro) => Resposta>> = {
-  "GET ": (_, roteiro) =>
+  "GET ": (pedido, roteiro) =>
     roteiro.estado === "arquivado"
       ? pagina(PaginaArquivado, { roteiro })
-      : formulario(roteiro, roteiro),
+      : formulario(pedido, { ...roteiro, canal: canalDe(roteiro) }, roteiro),
   "POST ": salvar,
-  "GET /revisao": (_, roteiro) => revisao(roteiro),
+  "GET /revisao": (pedido, roteiro) => revisao(pedido, roteiro),
   "POST /aprovar": aprovar,
   "POST /arquivar": (pedido, { id }) =>
     mudarEstado(pedido, () => pedido.roteiros.arquivar(id), "/"),
@@ -117,8 +141,9 @@ const DE_UM_ROTEIRO: Partial<Record<string, (pedido: Pedido, roteiro: Roteiro) =
 export function responder(pedido: Pedido, metodo: string, caminho: string): Resposta {
   const geral = GERAIS[`${metodo} ${caminho}`];
   if (geral) return geral(pedido);
-  const deVideo = responderVideo(pedido, metodo, caminho);
-  if (deVideo) return deVideo;
+  const deOutraArea =
+    responderVideo(pedido, metodo, caminho) ?? responderTenants(pedido, metodo, caminho);
+  if (deOutraArea) return deOutraArea;
 
   const partes = /^\/roteiros\/([^/]+)(\/[a-z]+)?$/.exec(caminho);
   if (!partes) return naoEncontrada();

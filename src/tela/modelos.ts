@@ -1,6 +1,8 @@
 // O que cada página mostra. As páginas (.tsx) só desenham o que sai daqui.
 import { createHash } from "node:crypto";
+import type { CanalDoTenant, Tenant } from "../canal/canais.js";
 import {
+  canalDe,
   ErroDeRoteiro,
   motivoParaNaoAprovar,
   type DadosRoteiro,
@@ -9,7 +11,7 @@ import {
 import type { Roteiros } from "../roteiro/roteiros.js";
 import { dividirFrases } from "../roteiro/texto.js";
 
-export function separarPorEstado(roteiros: Roteiro[]) {
+export function separarPorEstado<R extends Roteiro>(roteiros: R[]) {
   return {
     rascunhos: roteiros.filter((r) => r.estado === "rascunho"),
     aprovados: roteiros.filter((r) => r.estado === "aprovado"),
@@ -17,9 +19,50 @@ export function separarPorEstado(roteiros: Roteiro[]) {
   };
 }
 
+export const rotuloDoCanal = ({ tenant, nome }: CanalDoTenant) => `${tenant} / ${nome}`;
+
+export interface Opcao {
+  id: string;
+  rotulo: string;
+}
+
+export const opcoesDeCanal = (canais: CanalDoTenant[]): Opcao[] =>
+  canais.map((c) => ({ id: c.id, rotulo: rotuloDoCanal(c) }));
+
+export type RoteiroListado = Roteiro & { rotulo: string };
+
+// O que veio no endereço; vazio é "todos".
+export interface Filtro {
+  tenant: string;
+  canal: string;
+}
+
+export function listaDeRoteiros(
+  roteiros: Roteiro[],
+  canais: CanalDoTenant[],
+  { tenant, canal }: Filtro,
+) {
+  const porId = new Map(canais.map((c) => [c.id, c]));
+  const listados = roteiros
+    .map((roteiro) => ({ roteiro, doCanal: porId.get(canalDe(roteiro))! }))
+    .filter(({ doCanal }) => !tenant || doCanal.tenantId === tenant)
+    .filter(({ doCanal }) => !canal || doCanal.id === canal)
+    .map(({ roteiro, doCanal }) => ({ ...roteiro, rotulo: rotuloDoCanal(doCanal) }));
+  return separarPorEstado(listados);
+}
+
+export function filtroDaLista(tenants: Tenant[], canais: CanalDoTenant[], escolhido: Filtro) {
+  return {
+    ...escolhido,
+    tenants: tenants.map((t) => ({ id: t.id, rotulo: t.nome })),
+    canais: opcoesDeCanal(canais),
+  };
+}
+
 // Impressão do conteúdo que a pessoa viu; calculada na hora, nada é gravado.
-export function versaoDe({ titulo, texto, fonte }: Roteiro): string {
-  const conteudo = JSON.stringify([titulo, texto, fonte ?? ""]);
+export function versaoDe(roteiro: Roteiro): string {
+  const { titulo, texto, fonte } = roteiro;
+  const conteudo = JSON.stringify([titulo, texto, fonte ?? "", canalDe(roteiro)]);
   return createHash("sha256").update(conteudo).digest("hex");
 }
 
@@ -49,5 +92,6 @@ export function dadosDoFormulario(campos: URLSearchParams): DadosRoteiro {
     // aprovado sem mudar nada contaria como edição e o voltaria a rascunho.
     texto: campo("texto").replaceAll("\r\n", "\n"),
     fonte: campo("fonte"),
+    canal: campo("canal"),
   };
 }

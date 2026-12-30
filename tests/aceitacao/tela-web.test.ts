@@ -84,6 +84,7 @@ describe("Tela web de roteiros (aceitação)", () => {
       titulo: "",
       texto: "Texto que eu digitei.",
       fonte: "https://nodejs.org",
+      canal: "padrao",
     });
     expect(resposta.status).toBe(422);
     expect(resposta.html).toContain("o título é obrigatório");
@@ -128,7 +129,11 @@ describe("Tela web de roteiros (aceitação)", () => {
   it("R5. QUANDO é editado em outra aba antes do Aprovar, DEVE recusar", async () => {
     const { id } = criar("Node");
     const revisao = (await pedir("GET", `/roteiros/${id}/revisao`)).html;
-    await pedir("POST", `/roteiros/${id}`, { titulo: "Node", texto: "Mudou em outra aba." });
+    await pedir("POST", `/roteiros/${id}`, {
+      titulo: "Node",
+      texto: "Mudou em outra aba.",
+      canal: "padrao",
+    });
 
     const resposta = await pedir("POST", `/roteiros/${id}/aprovar`, {
       versao: versaoNaTela(revisao),

@@ -4,6 +4,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { abrirDicionario } from "../narracao/dicionario.js";
 import { listarVozes } from "../narracao/vozes.js";
+import { canalDe } from "../roteiro/roteiro.js";
 import type { Roteiros } from "../roteiro/roteiros.js";
 import type { Gerar } from "./gerar.js";
 import { abrirVideos, ErroDeVideo, type Video } from "./videos.js";
@@ -52,7 +53,8 @@ export function criarEstudio(opcoes: Opcoes) {
         pastaDeVozes,
       });
       const conteudo = { titulo, texto, fonte };
-      videos.atualizar({ ...video, estado: "pronto", conteudo });
+      const canal = canalDe(roteiro);
+      videos.atualizar({ ...video, estado: "pronto", conteudo, canal });
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : String(erro);
       videos.atualizar({ ...video, estado: "falhou", motivo });

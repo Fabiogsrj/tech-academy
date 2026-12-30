@@ -3,12 +3,17 @@ import { contarPalavras } from "./texto.js";
 export const LIMITE_TITULO = 100;
 export const LIMITE_PALAVRAS = 150;
 
+// O canal do que foi gravado sem canal (spec 11, R10).
+export const CANAL_PADRAO = "padrao";
+export const canalDe = ({ canal }: { canal?: string }) => canal ?? CANAL_PADRAO;
+
 export type Estado = "rascunho" | "aprovado" | "arquivado";
 
 export interface DadosRoteiro {
   titulo: string;
   texto: string;
   fonte?: string;
+  canal?: string;
 }
 
 export interface Roteiro extends DadosRoteiro {
@@ -26,8 +31,11 @@ export function novoRoteiro(id: string, dados: DadosRoteiro): Roteiro {
 
 export function editarRoteiro(roteiro: Roteiro, dados: DadosRoteiro): Roteiro {
   recusarArquivado(roteiro);
-  const novos = validar(dados);
-  const mudou = novos.titulo !== roteiro.titulo || novos.texto !== roteiro.texto;
+  const novos = validar({ ...dados, canal: dados.canal ?? roteiro.canal });
+  const mudou =
+    novos.titulo !== roteiro.titulo ||
+    novos.texto !== roteiro.texto ||
+    canalDe(novos) !== canalDe(roteiro);
   return { id: roteiro.id, ...novos, estado: mudou ? "rascunho" : roteiro.estado };
 }
 
@@ -66,7 +74,7 @@ function recusarArquivado(roteiro: Roteiro): void {
   }
 }
 
-function validar({ titulo, texto, fonte }: DadosRoteiro): DadosRoteiro {
+function validar({ titulo, texto, fonte, canal }: DadosRoteiro): DadosRoteiro {
   const dados: DadosRoteiro = { titulo: titulo.trim(), texto: texto.trim() };
   if (dados.titulo === "") throw new ErroDeRoteiro("o título é obrigatório");
   if (dados.texto === "") throw new ErroDeRoteiro("o texto é obrigatório");
@@ -76,5 +84,7 @@ function validar({ titulo, texto, fonte }: DadosRoteiro): DadosRoteiro {
   }
   const link = fonte?.trim();
   if (link) dados.fonte = link;
+  if (canal === "") throw new ErroDeRoteiro("escolha o canal");
+  if (canal !== undefined) dados.canal = canal;
   return dados;
 }

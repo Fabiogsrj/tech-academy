@@ -20,7 +20,8 @@ describe("rotas do YouTube", () => {
 
   const pedir = (metodo: string, caminho: string) => {
     const vazio = new URLSearchParams();
-    const pedido = { youtube, campos: vazio, consulta: vazio, origem: "http://127.0.0.1:1" };
+    const campos = new URLSearchParams({ canal: "padrao" });
+    const pedido = { youtube, campos, consulta: vazio, origem: "http://127.0.0.1:1" };
     return responderYouTube(pedido, metodo, caminho);
   };
 

@@ -19,12 +19,12 @@ function EnviarAoYouTube({ id }: { id: string }) {
   );
 }
 
-function NoYouTube({ versao: { youtube, noStudio } }: { versao: Versao }) {
+function NoYouTube({ versao: { youtube, noStudio, conexao } }: { versao: Versao }) {
   return (
     <>
       {youtube && <p>{`YouTube: ${youtube.estado}`}</p>}
       {youtube?.motivo && <p className="erro">{youtube.motivo}</p>}
-      {youtube?.reconectar && <a href="/youtube">Conectar o canal</a>}
+      {youtube?.reconectar && <a href={conexao}>Conectar o canal</a>}
       {noStudio.map((link) => (
         <a key={link} href={link}>
           Abrir no YouTube Studio

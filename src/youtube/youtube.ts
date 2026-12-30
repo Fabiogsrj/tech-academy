@@ -2,6 +2,8 @@
 // sozinho.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { abrirCanais } from "../canal/canais.js";
+import { canalDe } from "../roteiro/roteiro.js";
 import type { Estudio } from "../video/estudio.js";
 import { abrirVideos, type Envio, type Video } from "../video/videos.js";
 import { paraOYouTube } from "./conteudo.js";
@@ -27,12 +29,13 @@ const aleatorio = () => randomBytes(32).toString("base64url");
 export function criarYouTube({ estudio, buscar = fetch, avisar = console.error }: Opcoes) {
   const guardado = abrirGuardado(estudio.pasta);
   const videos = abrirVideos(estudio.pasta);
+  const canais = abrirCanais(estudio.pasta);
   const google = criarGoogle(buscar);
   const andando = new Set<Promise<void>>();
   // Só em memória: reiniciar o sistema no meio da autorização pede outra.
-  let pendente: PedidoDeAutorizacao | undefined;
+  let pendente: (PedidoDeAutorizacao & { canal: string }) | undefined;
 
-  const conectado = () => guardado.autorizacao() !== undefined;
+  const conectado = (canal: string) => guardado.autorizacao(canal) !== undefined;
 
   // O envio em andamento de um vídeo é sempre o último da lista dele.
   function registrar(id: string, envio: Envio): void {
@@ -48,6 +51,7 @@ export function criarYouTube({ estudio, buscar = fetch, avisar = console.error }
   }
 
   async function transmitir(video: Video, renovacao: string): Promise<void> {
+    const canal = canalDe(video);
     try {
       const acesso = await google.acesso(guardado.cliente(), renovacao);
       const mp4 = readFileSync(estudio.caminhoDe(video.id));
@@ -55,8 +59,8 @@ export function criarYouTube({ estudio, buscar = fetch, avisar = console.error }
       registrar(video.id, { estado: "enviado", youtubeId });
     } catch (erro) {
       // Se a pessoa já conectou de novo, a autorização nova fica.
-      if (erro instanceof AutorizacaoRecusada && guardado.autorizacao() === renovacao) {
-        guardado.desautorizar();
+      if (erro instanceof AutorizacaoRecusada && guardado.autorizacao(canal) === renovacao) {
+        guardado.desautorizar(canal);
       }
       registrar(video.id, falha(erro));
     }
@@ -82,10 +86,13 @@ export function criarYouTube({ estudio, buscar = fetch, avisar = console.error }
   return {
     conectado,
     paraEnviar,
+    canal: canais.buscar,
+    canais: () => canais.todos().map((c) => ({ ...c, conectado: conectado(c.id) })),
     // Devolve o endereço da página de autorização do Google.
-    conectar(retorno: string): string {
+    conectar(canal: string, retorno: string): string {
+      canais.buscar(canal);
       const cliente = guardado.cliente();
-      pendente = { retorno, estado: aleatorio(), verificador: aleatorio() };
+      pendente = { canal, retorno, estado: aleatorio(), verificador: aleatorio() };
       return urlDeAutorizacao(cliente, pendente);
     },
     async concluir(resposta: URLSearchParams): Promise<void> {
@@ -96,19 +103,22 @@ export function criarYouTube({ estudio, buscar = fetch, avisar = console.error }
       pendente = undefined;
       const codigo = resposta.get("code");
       if (!codigo) throw new ErroDoYouTube("o canal não foi autorizado na página do Google");
-      guardado.autorizar(await google.autorizar(guardado.cliente(), codigo, pedido));
+      const renovacao = await google.autorizar(guardado.cliente(), codigo, pedido);
+      guardado.autorizar(pedido.canal, renovacao);
     },
-    desconectar(): void {
-      pendente = undefined;
-      guardado.desautorizar();
+    desconectar(canal: string): void {
+      canais.buscar(canal);
+      if (pendente?.canal === canal) pendente = undefined;
+      guardado.desautorizar(canal);
     },
     enviar(id: string, outraCopia: boolean): Video {
       const video = paraEnviar(id);
       if (jaEnviado(video) && !outraCopia) {
         throw new ErroDoYouTube("este vídeo já foi enviado; confirme que quer criar outra cópia");
       }
-      const renovacao = guardado.autorizacao();
-      if (!renovacao) throw new AutorizacaoRecusada();
+      const canal = canalDe(video);
+      const renovacao = guardado.autorizacao(canal);
+      if (!renovacao) throw new AutorizacaoRecusada(canal);
       registrar(id, { estado: "enviando" });
       const envio = transmitir(video, renovacao)
         .catch(avisar)

@@ -1,8 +1,11 @@
+import { ErroDeCanal } from "../canal/canais.js";
+import { canalDe } from "../roteiro/roteiro.js";
 import { AutorizacaoRecusada, ErroDoYouTube } from "../youtube/erros.js";
 import { paraOYouTube } from "../youtube/conteudo.js";
 import { jaEnviado, type YouTube } from "../youtube/youtube.js";
 import { ErroDeVideo } from "../video/videos.js";
 import { PaginaConfirmarEnvio, PaginaYouTube } from "./paginasDoYouTube.js";
+import { rotuloDoCanal } from "./modelos.js";
 import { pagina, redirecionar, type Resposta } from "./respostas.js";
 
 export interface PedidoDoYouTube {
@@ -13,16 +16,38 @@ export interface PedidoDoYouTube {
   origem: string;
 }
 
-function canal({ youtube }: PedidoDoYouTube, erro?: string, autorizar?: string): Resposta {
-  const props = { conectado: youtube.conectado(), autorizar, erro };
+interface Tela {
+  erro?: string;
+  // O link para o Google e o canal que ele vai conectar.
+  autorizar?: { canal: string; link: string };
+}
+
+const conexao = (canal?: string) => (canal ? `/youtube?canal=${canal}` : "/youtube");
+
+// O canal pedido no endereço, se ainda não está conectado.
+function aviso({ youtube, consulta }: PedidoDoYouTube): string | undefined {
+  const pedido = youtube.canais().find((c) => c.id === consulta.get("canal"));
+  if (!pedido || pedido.conectado) return undefined;
+  return `Conecte o canal ${rotuloDoCanal(pedido)} para enviar o vídeo.`;
+}
+
+function conexoes(pedido: PedidoDoYouTube, { erro, autorizar }: Tela = {}): Resposta {
+  const canais = pedido.youtube.canais().map((c) => ({
+    id: c.id,
+    rotulo: rotuloDoCanal(c),
+    conectado: c.conectado,
+    autorizar: autorizar?.canal === c.id ? autorizar.link : undefined,
+  }));
+  const props = { canais, aviso: aviso(pedido), erro };
   return pagina(PaginaYouTube, props, erro ? 409 : 200);
 }
 
 // Sem autorização, a pessoa vai conectar; as outras recusas viram mensagem.
 function recusar(pedido: PedidoDoYouTube, erro: unknown): Resposta {
-  if (erro instanceof AutorizacaoRecusada) return redirecionar("/youtube");
-  if (!(erro instanceof ErroDoYouTube || erro instanceof ErroDeVideo)) throw erro;
-  return canal(pedido, erro.message);
+  if (erro instanceof AutorizacaoRecusada) return redirecionar(conexao(erro.canal));
+  const deRegra = [ErroDoYouTube, ErroDeVideo, ErroDeCanal].some((t) => erro instanceof t);
+  if (!deRegra) throw erro;
+  return conexoes(pedido, { erro: (erro as Error).message });
 }
 
 function tentar(pedido: PedidoDoYouTube, acao: () => Resposta): Resposta {
@@ -35,8 +60,12 @@ function tentar(pedido: PedidoDoYouTube, acao: () => Resposta): Resposta {
 
 function confirmar(pedido: PedidoDoYouTube, id: string): Resposta {
   const video = pedido.youtube.paraEnviar(id);
-  if (!pedido.youtube.conectado()) return redirecionar("/youtube");
+  const canal = canalDe(video);
+  if (!pedido.youtube.conectado(canal)) return redirecionar(conexao(canal));
+  const { tenant, nome } = pedido.youtube.canal(canal);
   const props = {
+    tenant,
+    canal: nome,
     ...paraOYouTube(video.conteudo!),
     id,
     roteiro: video.roteiro,
@@ -63,19 +92,21 @@ async function retorno(pedido: PedidoDoYouTube): Promise<Resposta> {
 type Rota = (pedido: PedidoDoYouTube) => Resposta | Promise<Resposta>;
 
 const GERAIS: Partial<Record<string, Rota>> = {
-  "GET /youtube": (pedido) => canal(pedido),
+  "GET /youtube": (pedido) => conexoes(pedido),
   "GET /youtube/retorno": retorno,
   // Mostra um link em vez de redirecionar: a política da tela (form-action)
   // não deixa um formulário levar a outro site.
   "POST /youtube/conectar": (pedido) =>
     tentar(pedido, () => {
-      const autorizar = pedido.youtube.conectar(`${pedido.origem}/youtube/retorno`);
-      return canal(pedido, undefined, autorizar);
+      const canal = pedido.campos.get("canal") ?? "";
+      const link = pedido.youtube.conectar(canal, `${pedido.origem}/youtube/retorno`);
+      return conexoes(pedido, { autorizar: { canal, link } });
     }),
-  "POST /youtube/desconectar": ({ youtube }) => {
-    youtube.desconectar();
-    return redirecionar("/youtube");
-  },
+  "POST /youtube/desconectar": (pedido) =>
+    tentar(pedido, () => {
+      pedido.youtube.desconectar(pedido.campos.get("canal") ?? "");
+      return redirecionar("/youtube");
+    }),
 };
 
 const DE_UM_VIDEO: Partial<Record<string, typeof confirmar>> = {
