@@ -3,7 +3,7 @@ import { planejar } from "./plano.js";
 import { renderizadorRemotion, type Renderizar } from "./remotion.js";
 
 export function motorDeTecnologia(renderizar: Renderizar = renderizadorRemotion()): Motor {
-  return criarMotor((roteiro, narracao, destino) =>
-    renderizar(planejar(roteiro.titulo, narracao), destino),
+  return criarMotor((roteiro, narracao, destino, logo) =>
+    renderizar(planejar(roteiro.titulo, narracao, logo), destino),
   );
 }

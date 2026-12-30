@@ -37,7 +37,8 @@ export function renderizadorRemotion(
       // O navegador de renderização só lê os arquivos publicados no pacote.
       const publica = join(temporaria, "publica");
       mkdirSync(publica);
-      for (const { origem, arquivo } of plano.audios) {
+      const publicados = [...plano.audios, ...(plano.logo ? [plano.logo] : [])];
+      for (const { origem, arquivo } of publicados) {
         copyFileSync(origem, join(publica, arquivo));
       }
       const serveUrl = await remotion.bundle({

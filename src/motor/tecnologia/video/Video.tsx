@@ -1,6 +1,6 @@
 // Só desenha: o que aparece em cada quadro é decidido em cena.ts.
 import { createElement, type CSSProperties } from "react";
-import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from "remotion";
 import { cenaNo, type Bloco, type Elemento, type Linha, type Traco } from "../cena.js";
 import {
   ALTURA_DA_LINHA,
@@ -19,19 +19,38 @@ const VERDE = "#3fb950";
 const FONTE = "'DejaVu Sans Mono', monospace";
 
 export function Video(plano: Plano) {
-  const { titulo, codigo, bloco, legenda } = cenaNo(plano, useCurrentFrame());
+  const { titulo, codigo, bloco, legenda, logo } = cenaNo(plano, useCurrentFrame());
   return (
     <AbsoluteFill style={{ backgroundColor: FUNDO, color: TEXTO, fontFamily: FONTE }}>
       {titulo && <Caixa area={AREAS.titulo} elemento={titulo} estilo={{ fontWeight: "bold" }} />}
       {codigo && <Caixa area={AREAS.codigo} elemento={codigo} estiloDoConteudo={CAIXA_DE_CODIGO} />}
       {bloco && <BlocoVisual {...bloco} />}
       {legenda && <Caixa area={AREAS.legenda} elemento={legenda} />}
+      {logo && <TelaFinal arquivo={logo} />}
       {plano.audios.map(({ arquivo, de }) => (
         <Sequence key={arquivo} from={de}>
           <Audio src={staticFile(arquivo)} />
         </Sequence>
       ))}
     </AbsoluteFill>
+  );
+}
+
+// "contain": a imagem inteira dentro da área, centrada e sem distorção.
+function TelaFinal({ arquivo }: { arquivo: string }) {
+  const { x, y, largura, altura } = AREAS.logo;
+  return (
+    <Img
+      src={staticFile(arquivo)}
+      style={{
+        position: "absolute",
+        left: x,
+        top: y,
+        width: largura,
+        height: altura,
+        objectFit: "contain",
+      }}
+    />
   );
 }
 

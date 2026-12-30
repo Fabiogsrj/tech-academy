@@ -12,6 +12,8 @@ export const AREAS = {
   titulo: { x: 80, y: 220, largura: 820, altura: 320, tamanhoMaximo: 96 },
   codigo: { x: 80, y: 560, largura: 820, altura: 500, tamanhoMaximo: 44 },
   legenda: { x: 80, y: 1100, largura: 820, altura: 260, tamanhoMaximo: 60 },
+  // A tela final: no centro do vídeo.
+  logo: { x: 140, y: 560, largura: 800, altura: 800, tamanhoMaximo: 0 },
 } satisfies Record<string, Area>;
 
 // O bloco visual (ícone em cima, texto embaixo) ocupa o mesmo lugar do código:

@@ -120,3 +120,29 @@ describe("cena", () => {
     ]);
   });
 });
+
+describe("tela final com a logo", () => {
+  const com = (duracao: number, logo?: string) => planejar("T", soTitulo(duracao), logo);
+
+  it("acrescenta 60 quadros depois dos da narração", () => {
+    expect(com(1.01, "/d/logos/abc.jpg")).toMatchObject({
+      quadros: 91,
+      logo: { origem: "/d/logos/abc.jpg", arquivo: "logo.jpg", de: 31 },
+    });
+    expect(com(1.01).quadros).toBe(31);
+    expect(com(1.01).logo).toBeUndefined();
+  });
+
+  it("só mostra a logo depois da narração", () => {
+    const plano = com(1, "/d/logos/abc.png");
+    expect(cenaNo(plano, 29).logo).toBeUndefined();
+    expect(cenaNo(plano, 30).logo).toBe("logo.png");
+    expect(cenaNo(plano, 89).logo).toBe("logo.png");
+    expect(cenaNo(com(1), 30).logo).toBeUndefined();
+  });
+
+  it("termina a legenda junto com a narração, sem invadir a tela final", () => {
+    const plano = planejar("T", narracao(2, trecho("Um.", 0, 2)), "/d/a.png");
+    expect(plano.legendas[0]!.ate).toBe(60);
+  });
+});

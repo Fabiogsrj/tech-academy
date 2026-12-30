@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { gerador } from "../../../src/video/gerar.js";
 import { wav } from "../../apoio/wav.js";
@@ -36,6 +36,28 @@ describe("gerador de um vídeo", () => {
   it("apaga os áudios temporários depois de animar", async () => {
     await gerar()(pedido());
     expect(existsSync(audios)).toBe(false);
+  });
+
+  it("anima com uma cópia da logo, que sobrevive à remoção da original", async () => {
+    const logo = join(pasta, "padrao.png");
+    writeFileSync(logo, "imagem");
+    let recebida = "";
+    const gerarComLogo = gerador(
+      async (_roteiro, _narracao, destino, copia) => {
+        recebida = copia!;
+        expect(copia).not.toBe(logo);
+        expect(readFileSync(copia!, "utf8")).toBe("imagem");
+        return destino;
+      },
+      // A logo é removida pela tela durante a narração.
+      async (_modelo, _frase, arquivo) => {
+        rmSync(logo, { force: true });
+        writeFileSync(arquivo, wav(1));
+      },
+    );
+    await gerarComLogo({ ...pedido(), logo });
+    expect(basename(recebida)).toBe("padrao.png");
+    expect(existsSync(recebida)).toBe(false);
   });
 
   it("apaga os áudios temporários também quando a animação falha", async () => {

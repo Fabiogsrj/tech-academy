@@ -76,6 +76,17 @@ describe("renderizador Remotion", () => {
     expect(chamadas.render.inputProps).toEqual(plano());
   });
 
+  it("publica a logo junto com os áudios", async () => {
+    const origem = join(pasta, "padrao.png");
+    writeFileSync(origem, "imagem");
+    const { api, chamadas } = dubleDoRemotion();
+    await renderizadorRemotion(api)(
+      { ...plano(), logo: { origem, arquivo: "logo.png", de: 30 } },
+      "saida.mp4",
+    );
+    expect(chamadas.publicos).toEqual(["frase-1.wav", "logo.png"]);
+  });
+
   it("apaga os temporários mesmo quando a renderização falha", async () => {
     const { api, chamadas } = dubleDoRemotion(new Error("sem navegador"));
     await expect(renderizadorRemotion(api)(plano(), "saida.mp4")).rejects.toThrow("sem navegador");
