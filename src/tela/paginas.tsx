@@ -2,17 +2,19 @@
 import type { ReactNode } from "react";
 import type { DadosRoteiro, Roteiro } from "../roteiro/roteiro.js";
 import type { Contagem } from "./contagem.js";
+import { menu, type Secao } from "./menu.js";
 import type { filtroDaLista, Opcao, RoteiroListado } from "./modelos.js";
 
 interface Moldura {
   titulo: string;
+  secao?: Secao;
   erro?: string;
   // Segundos até a página se recarregar sozinha.
   atualizarEm?: number;
   children: ReactNode;
 }
 
-export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
+export function Pagina({ titulo, secao, erro, atualizarEm, children }: Moldura) {
   return (
     <html lang="pt-BR">
       <head>
@@ -23,19 +25,22 @@ export function Pagina({ titulo, erro, atualizarEm, children }: Moldura) {
         <link rel="stylesheet" href="/estilo.css" />
       </head>
       <body>
-        <nav>
-          <a href="/">Roteiros</a> <a href="/arquivados">Arquivados</a>{" "}
-          <a href="/roteiros/novo">Novo roteiro</a> <a href="/videos">Vídeos</a>{" "}
-          <a href="/pronuncia">Pronúncia</a> <a href="/youtube">YouTube</a>{" "}
-          <a href="/tenants">Tenants</a>
+        <nav aria-label="Menu">
+          {menu(secao).map((item) => (
+            <a key={item.caminho} href={item.caminho} aria-current={item.atual}>
+              {item.rotulo}
+            </a>
+          ))}
         </nav>
-        <h1>{titulo}</h1>
-        {erro && (
-          <p className="erro" role="alert">
-            {erro}
-          </p>
-        )}
-        {children}
+        <main>
+          <h1>{titulo}</h1>
+          {erro && (
+            <p className="erro" role="alert">
+              {erro}
+            </p>
+          )}
+          {children}
+        </main>
       </body>
     </html>
   );
@@ -115,7 +120,7 @@ interface Inicial {
 
 export function PaginaInicial(props: Inicial) {
   return (
-    <Pagina titulo="Roteiros" erro={props.erro}>
+    <Pagina titulo="Roteiros" secao="/" erro={props.erro}>
       <Filtro acao="/" filtro={props.filtro} />
       <Lista id="rascunhos" titulo="Rascunhos" roteiros={props.rascunhos} />
       <Lista id="aprovados" titulo="Aprovados" roteiros={props.aprovados} />
@@ -127,7 +132,7 @@ type Arquivados = { arquivados: RoteiroListado[]; filtro: Filtragem };
 
 export function PaginaArquivados({ arquivados, filtro }: Arquivados) {
   return (
-    <Pagina titulo="Arquivados">
+    <Pagina titulo="Arquivados" secao="/arquivados">
       <Filtro acao="/arquivados" filtro={filtro} />
       {arquivados.length === 0 && <p>Nenhum roteiro.</p>}
       <ul>
@@ -146,6 +151,7 @@ export function PaginaArquivados({ arquivados, filtro }: Arquivados) {
 
 export interface Formulario {
   titulo: string;
+  secao: Secao;
   acao: string;
   valores: DadosRoteiro;
   contagem: Contagem;
@@ -155,9 +161,9 @@ export interface Formulario {
 }
 
 export function PaginaFormulario(props: Formulario) {
-  const { titulo, acao, valores, contagem, salvo, erro, canais } = props;
+  const { titulo, secao, acao, valores, contagem, salvo, erro, canais } = props;
   return (
-    <Pagina titulo={titulo} erro={erro}>
+    <Pagina titulo={titulo} secao={secao} erro={erro}>
       {salvo && <p>Estado: {salvo.estado}</p>}
       <form method="post" action={acao}>
         <label htmlFor="canal">Canal</label>
@@ -189,7 +195,7 @@ export function PaginaFormulario(props: Formulario) {
 
 export function PaginaArquivado({ roteiro }: { roteiro: Roteiro }) {
   return (
-    <Pagina titulo={roteiro.titulo}>
+    <Pagina titulo={roteiro.titulo} secao="/arquivados">
       <p>Este roteiro está arquivado. Desarquive para editar.</p>
       <p className="texto">{roteiro.texto}</p>
       <Botao acao={`/roteiros/${roteiro.id}/desarquivar`} rotulo="Desarquivar" />
@@ -209,7 +215,7 @@ export interface Revisao {
 export function PaginaRevisao(props: Revisao) {
   const { roteiro, frases, versao, impedimento, erro, canal } = props;
   return (
-    <Pagina titulo={`Revisão: ${roteiro.titulo}`} erro={erro}>
+    <Pagina titulo={`Revisão: ${roteiro.titulo}`} secao="/" erro={erro}>
       <p>Canal: {canal}</p>
       {roteiro.fonte && <p>Fonte: {roteiro.fonte}</p>}
       <ol>

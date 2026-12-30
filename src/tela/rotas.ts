@@ -69,6 +69,7 @@ function formulario(
 ): Resposta {
   const props = {
     titulo: salvo ? "Editar roteiro" : "Novo roteiro",
+    secao: salvo ? ("/" as const) : ("/roteiros/novo" as const),
     acao: salvo ? `/roteiros/${salvo.id}` : "/roteiros",
     canais: opcoesDeCanal(canais.todos()),
     valores,

@@ -67,7 +67,7 @@ function Versoes({ versoes }: { versoes: Versao[] }) {
 
 export function PaginaVideos({ versoes, atualizarEm, erro }: Lista) {
   return (
-    <Pagina titulo="Vídeos" erro={erro} atualizarEm={atualizarEm}>
+    <Pagina titulo="Vídeos" secao="/videos" erro={erro} atualizarEm={atualizarEm}>
       <Versoes versoes={versoes} />
     </Pagina>
   );
@@ -95,7 +95,12 @@ type DoRoteiro = Lista & { roteiro: Roteiro; podePedir: boolean; vozes: string[]
 export function PaginaVideosDoRoteiro(props: DoRoteiro) {
   const { roteiro, podePedir, vozes } = props;
   return (
-    <Pagina titulo={`Vídeos: ${roteiro.titulo}`} erro={props.erro} atualizarEm={props.atualizarEm}>
+    <Pagina
+      titulo={`Vídeos: ${roteiro.titulo}`}
+      secao="/videos"
+      erro={props.erro}
+      atualizarEm={props.atualizarEm}
+    >
       {podePedir ? (
         <Pedir roteiro={roteiro} vozes={vozes} />
       ) : (
@@ -108,7 +113,7 @@ export function PaginaVideosDoRoteiro(props: DoRoteiro) {
 
 export function PaginaAssistir({ versao }: { versao: Versao }) {
   return (
-    <Pagina titulo={versao.titulo}>
+    <Pagina titulo={versao.titulo} secao="/videos">
       <p>
         {versao.data} · voz {versao.voz}
       </p>
@@ -124,7 +129,7 @@ export function PaginaAssistir({ versao }: { versao: Versao }) {
 
 export function PaginaApagar({ versao }: { versao: Versao }) {
   return (
-    <Pagina titulo="Apagar vídeo">
+    <Pagina titulo="Apagar vídeo" secao="/videos">
       <p>
         Apagar a versão de {versao.data}, voz {versao.voz}, de “{versao.titulo}”? O arquivo não
         poderá ser recuperado.
@@ -139,7 +144,7 @@ export function PaginaApagar({ versao }: { versao: Versao }) {
 
 export function PaginaPronuncia({ entradas, erro }: { entradas: Entrada[]; erro?: string }) {
   return (
-    <Pagina titulo="Pronúncia" erro={erro}>
+    <Pagina titulo="Pronúncia" secao="/pronuncia" erro={erro}>
       <p>Vale para a voz nas próximas gerações; a legenda mantém a grafia do roteiro.</p>
       <form method="post" action="/pronuncia">
         <label htmlFor="escrito">Como se escreve</label>

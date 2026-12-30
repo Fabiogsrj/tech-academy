@@ -75,7 +75,7 @@ function DoTenant({ tenant }: { tenant: TenantListado }) {
 
 export function PaginaTenants({ tenants, erro }: { tenants: TenantListado[]; erro?: string }) {
   return (
-    <Pagina titulo="Tenants e canais" erro={erro}>
+    <Pagina titulo="Tenants e canais" secao="/tenants" erro={erro}>
       {tenants.map((tenant) => (
         <DoTenant key={tenant.id} tenant={tenant} />
       ))}

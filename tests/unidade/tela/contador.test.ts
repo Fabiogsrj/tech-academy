@@ -9,7 +9,7 @@ describe("contagem", () => {
     ["", "0 palavras · duração estimada: 0 s", "contador"],
     ["Oi.", "1 palavra · duração estimada: 1 s", "contador"],
     [palavras(150), "150 palavras · duração estimada: 60 s", "contador"],
-    [palavras(151), "151 palavras · duração estimada: 61 s", "contador excedido"],
+    [palavras(151), "151 palavras · duração estimada: 61 s · acima do limite de 150 palavras", "contador excedido"],
   ])("conta %#", (texto, rotulo, classe) => {
     expect(contagem(texto)).toEqual({ rotulo, classe });
   });

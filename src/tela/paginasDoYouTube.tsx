@@ -33,7 +33,7 @@ type Conexoes = { canais: Canal[]; aviso?: string; erro?: string };
 
 export function PaginaYouTube({ canais, aviso, erro }: Conexoes) {
   return (
-    <Pagina titulo="YouTube" erro={erro}>
+    <Pagina titulo="YouTube" secao="/youtube" erro={erro}>
       <p>
         O sistema não consegue conferir qual canal do YouTube foi autorizado: confira no primeiro
         envio.
@@ -58,7 +58,7 @@ interface Confirmacao {
 
 export function PaginaConfirmarEnvio(props: Confirmacao) {
   return (
-    <Pagina titulo="Enviar ao YouTube">
+    <Pagina titulo="Enviar ao YouTube" secao="/videos">
       <p>O vídeo vai como privado. Para publicar, use o YouTube Studio.</p>
       <p>{`Tenant: ${props.tenant}`}</p>
       <p>{`Canal: ${props.canal}`}</p>
