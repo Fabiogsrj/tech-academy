@@ -31,6 +31,18 @@ em `dados/logos/`. Os vídeos gerados depois disso terminam com 2 segundos da lo
 ao centro, sem fala, além do limite de 60 s da narração. Trocar ou remover a logo
 não muda vídeos já gerados.
 
+## Tema, cores e assunto
+Ainda em **Tenants**, cada canal escolhe:
+
+- o **tema**: Terminal (o de sempre), Claro, Quadro-negro ou Revista;
+- as **cores** de fundo, texto e destaque, guardadas por tema, com a opção de
+  voltar às originais. Contraste menor que 4,5:1 com o fundo é recusado;
+- o **assunto**, que define os ícones: Computação, Ciência, História ou Finanças.
+
+O vídeo usa o que o canal tem quando a geração começa; os prontos não mudam.
+Canal sem escolha usa Terminal e Computação. Os temas estão em
+`src/motor/tecnologia/temas.ts`.
+
 ## Vídeos
 Num roteiro aprovado, o link **Vídeos** pede uma versão com a voz escolhida. A
 fila gera um por vez; os MP4 ficam em `videos/` e a fila e o dicionário de
@@ -44,8 +56,9 @@ Sem isso, o pedido aparece como **falhou**, com o motivo.
 
 ## Ilustrações
 Cada frase ganha um ícone da [Lucide](https://lucide.dev) (`lucide-static`,
-licença ISC). A tabela "palavra → ícone" está em
-`src/motor/tecnologia/icones.json`.
+licença ISC). As tabelas "palavra → ícone" estão em
+`src/motor/tecnologia/`: `icones.json` (Computação), `icones-ciencia.json`,
+`icones-historia.json` e `icones-financas.json`.
 
 ## YouTube
 Num vídeo pronto, **Enviar ao YouTube** mostra o título e a descrição e, depois

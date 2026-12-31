@@ -42,6 +42,7 @@ li.video > .erro, li.video > p { flex-basis: 100%; }
 .estado.aprovado { border-color: var(--destaque); }
 label { display: block; margin-top: 0.75rem; }
 input:not([type="checkbox"]), textarea, select { width: 100%; padding: 0.5rem; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); border-radius: 6px; font: inherit; }
+input[type="color"] { width: 4rem; height: 2.5rem; padding: 0.2rem; }
 button, .botao { display: inline-block; padding: 0.4rem 0.9rem; background: var(--caixa); color: var(--texto); border: 1px solid var(--apagado); border-radius: 6px; font: inherit; text-decoration: none; cursor: pointer; }
 form > button { margin-top: 0.75rem; }
 .acoes form > button, li.video form > button, li.entrada form > button { margin-top: 0; }
