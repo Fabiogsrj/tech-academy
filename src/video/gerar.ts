@@ -2,6 +2,7 @@
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import type { Visual } from "../canal/visual.js";
 import type { Motor } from "../motor/motor.js";
 import { motorDeTecnologia } from "../motor/tecnologia/motor.js";
 import { narrar } from "../narracao/narrar.js";
@@ -17,12 +18,14 @@ export interface PedidoDeGeracao {
   pastaDeVozes: string;
   // A logo do canal, se ele tiver.
   logo?: string;
+  // O tema, as cores e o assunto do canal.
+  visual?: Visual;
 }
 
 export type Gerar = (pedido: PedidoDeGeracao) => Promise<void>;
 
 export function gerador(motor: Motor = motorDeTecnologia(), sintetizar?: Sintetizar): Gerar {
-  return async ({ roteiro, destino, logo, ...pedido }) => {
+  return async ({ roteiro, destino, logo, visual, ...pedido }) => {
     // Os áudios de cada frase e a cópia da logo só servem para montar este vídeo.
     const audios = mkdtempSync(join(tmpdir(), "narracao-"));
     try {
@@ -30,7 +33,7 @@ export function gerador(motor: Motor = motorDeTecnologia(), sintetizar?: Sinteti
       const copia = logo && join(audios, basename(logo));
       if (copia) copyFileSync(logo, copia);
       const narracao = await narrar(roteiro, { ...pedido, destino: audios, sintetizar });
-      await motor(roteiro, narracao, destino, copia);
+      await motor(roteiro, narracao, destino, copia, visual);
     } finally {
       rmSync(audios, { recursive: true, force: true });
     }

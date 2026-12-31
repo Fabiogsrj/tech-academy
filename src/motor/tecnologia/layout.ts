@@ -1,3 +1,5 @@
+import { TEMAS, type Tema } from "./temas.js";
+
 export interface Area {
   x: number;
   y: number;
@@ -52,24 +54,69 @@ export interface Ajuste {
   blocos: string[][];
 }
 
-export function quebrarEmLinhas(texto: string, colunas: number): string[] {
-  const linhas: string[] = [];
-  // Por código Unicode: um emoji não pode ser partido ao meio.
-  let resto = [...texto];
-  while (resto.length > colunas) {
-    const espaco = resto.lastIndexOf(" ", colunas);
-    const corte = espaco > 0 ? espaco : colunas;
-    linhas.push(resto.slice(0, corte).join("").trimEnd());
-    resto = [...resto.slice(corte).join("").trimStart()];
-  }
-  linhas.push(resto.join(""));
-  return linhas;
+// Como se mede uma linha numa fonte: a largura de cada caractere e quanto cabe
+// numa largura em pixels com a letra de um tamanho, na mesma unidade.
+export interface Letra {
+  larguraDe: (caractere: string) => number;
+  limite: (largura: number, tamanho: number) => number;
 }
 
 const colunasEm = (largura: number, tamanho: number) =>
   Math.floor(largura / (tamanho * LARGURA_DO_CARACTERE));
 
-const maiorTrecho = (trechos: string[]) => Math.max(...trechos.map((t) => [...t].length));
+// Conta em colunas: todo caractere vale 1.
+export const MONOESPACADA: Letra = { larguraDe: () => 1, limite: colunasEm };
+
+// Nas DejaVu com e sem serifa, em frações do tamanho da letra. São tetos por
+// grupo, com folga para o negrito: errar para mais só diminui um pouco a letra.
+const ESTREITOS = /[\p{Ll}\d .,;:!?'"()\[\]{}/\\|\-_*$`]/u;
+const LARGOS = /[mwMW@%‰—…ÆŒæœ]/u;
+const MEDIOS = /[\p{Script=Latin}#&+=<>^~–“”‘’]/u;
+
+function emDe(caractere: string): number {
+  if (LARGOS.test(caractere)) return 1.15;
+  if (ESTREITOS.test(caractere)) return 0.75;
+  // O resto (emoji, outros alfabetos) pode ser mais largo que tudo.
+  return MEDIOS.test(caractere) ? 0.95 : 1.3;
+}
+
+export const PROPORCIONAL: Letra = {
+  larguraDe: emDe,
+  limite: (largura, tamanho) => largura / tamanho,
+};
+
+export const letraDo = (tema: Tema): Letra =>
+  TEMAS[tema].proporcional ? PROPORCIONAL : MONOESPACADA;
+
+const medir = (texto: string, { larguraDe }: Letra) =>
+  [...texto].reduce((soma, caractere) => soma + larguraDe(caractere), 0);
+
+// Quantos caracteres do começo cabem no limite.
+function quantosCabem(letras: string[], limite: number, { larguraDe }: Letra): number {
+  let soma = 0;
+  const sobra = letras.findIndex((caractere) => (soma += larguraDe(caractere)) > limite);
+  return sobra < 0 ? letras.length : sobra;
+}
+
+export function quebrarEmLinhas(texto: string, limite: number, letra = MONOESPACADA): string[] {
+  const linhas: string[] = [];
+  // Por código Unicode: um emoji não pode ser partido ao meio.
+  let resto = [...texto];
+  for (let cabem = quantosCabem(resto, limite, letra); cabem < resto.length && resto.length > 1; ) {
+    // Ao menos um caractere por linha, para sempre avançar.
+    const maximo = Math.max(1, cabem);
+    const espaco = resto.lastIndexOf(" ", maximo);
+    const corte = espaco > 0 ? espaco : maximo;
+    linhas.push(resto.slice(0, corte).join("").trimEnd());
+    resto = [...resto.slice(corte).join("").trimStart()];
+    cabem = quantosCabem(resto, limite, letra);
+  }
+  linhas.push(resto.join(""));
+  return linhas;
+}
+
+const maiorTrecho = (trechos: string[], letra: Letra) =>
+  Math.max(...trechos.map((trecho) => medir(trecho, letra)));
 
 // Diminui a letra até o ajuste ser aceito.
 function ajustar(
@@ -87,25 +134,27 @@ const alturaDasLinhas = ({ tamanho, blocos }: Ajuste) =>
   blocos.flat().length * tamanho * ALTURA_DA_LINHA;
 
 // Vários textos, um embaixo do outro, todos com a mesma letra.
-export function ajustarItens(textos: string[], area: Area): Ajuste {
-  const maiorPalavra = maiorTrecho(textos.flatMap((texto) => texto.split(" ")));
+export function ajustarItens(textos: string[], area: Area, letra = MONOESPACADA): Ajuste {
+  const maiorPalavra = maiorTrecho(textos.flatMap((texto) => texto.split(" ")), letra);
+  const limite = (tamanho: number) => letra.limite(area.largura, tamanho);
   return ajustar(
     area.tamanhoMaximo,
-    (tamanho) => textos.map((texto) => quebrarEmLinhas(texto, colunasEm(area.largura, tamanho))),
+    (tamanho) => textos.map((texto) => quebrarEmLinhas(texto, limite(tamanho), letra)),
     (ajuste) =>
       alturaDasLinhas(ajuste) <= area.altura &&
-      (ajuste.tamanho <= MENOR_LETRA_SEM_CORTE ||
-        maiorPalavra <= colunasEm(area.largura, ajuste.tamanho)),
+      (ajuste.tamanho <= MENOR_LETRA_SEM_CORTE || maiorPalavra <= limite(ajuste.tamanho)),
   );
 }
 
-export const ajustarTexto = (texto: string, area: Area): Ajuste => ajustarItens([texto], area);
+export const ajustarTexto = (texto: string, area: Area, letra = MONOESPACADA): Ajuste =>
+  ajustarItens([texto], area, letra);
 
 // O código só quebra depois de 60 caracteres; é a letra que se adapta à largura.
 export function ajustarCodigos(codigos: string[]): Ajuste {
   const { largura, altura, tamanhoMaximo } = AREAS.codigo;
   const blocos = codigos.map((codigo) => quebrarEmLinhas(codigo, COLUNAS_DE_CODIGO));
-  const colunas = maiorTrecho(blocos.flat());
+  // O código é monoespaçado em todos os temas.
+  const colunas = maiorTrecho(blocos.flat(), MONOESPACADA);
   return ajustar(
     tamanhoMaximo,
     () => blocos,

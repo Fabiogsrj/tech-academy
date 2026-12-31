@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { abrirCanais } from "../canal/canais.js";
 import { abrirLogos } from "../canal/logos.js";
 import { abrirDicionario } from "../narracao/dicionario.js";
 import { listarVozes } from "../narracao/vozes.js";
@@ -32,6 +33,7 @@ export function criarEstudio(opcoes: Opcoes) {
   const videos = abrirVideos(pasta);
   const dicionario = abrirDicionario(pasta);
   const logos = abrirLogos(pasta);
+  const canais = abrirCanais(pasta);
   const caminhoDe = (id: string) => join(pastaDeVideos, `${id}.mp4`);
   let trabalho: Promise<void> | undefined;
 
@@ -55,6 +57,7 @@ export function criarEstudio(opcoes: Opcoes) {
         dicionario: dicionario.ler(),
         pastaDeVozes,
         logo: logos.de(canal),
+        visual: canais.visual(canal),
       });
       const conteudo = { titulo, texto, fonte };
       videos.atualizar({ ...video, estado: "pronto", conteudo, canal });

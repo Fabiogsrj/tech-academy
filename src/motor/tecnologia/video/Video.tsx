@@ -11,21 +11,27 @@ import {
   type Area,
 } from "../layout.js";
 import type { Plano } from "../plano.js";
-
-const FUNDO = "#0d1117";
-const TEXTO = "#e6edf3";
-const VERDE = "#3fb950";
-// DejaVu (licença livre) vem instalada na imagem de render.
-const FONTE = "'DejaVu Sans Mono', monospace";
+import { FONTE_DE_CODIGO, type Estilo } from "../temas.js";
 
 export function Video(plano: Plano) {
-  const { titulo, codigo, bloco, legenda, logo } = cenaNo(plano, useCurrentFrame());
+  const { estilo, titulo, codigo, bloco, legenda, logo } = cenaNo(plano, useCurrentFrame());
+  const { fundo, texto, destaque, fonte, recorte } = estilo;
+  const comum = { destaque, recorte };
   return (
-    <AbsoluteFill style={{ backgroundColor: FUNDO, color: TEXTO, fontFamily: FONTE }}>
-      {titulo && <Caixa area={AREAS.titulo} elemento={titulo} estilo={{ fontWeight: "bold" }} />}
-      {codigo && <Caixa area={AREAS.codigo} elemento={codigo} estiloDoConteudo={CAIXA_DE_CODIGO} />}
-      {bloco && <BlocoVisual {...bloco} />}
-      {legenda && <Caixa area={AREAS.legenda} elemento={legenda} />}
+    <AbsoluteFill style={{ backgroundColor: fundo, color: texto, fontFamily: fonte }}>
+      {titulo && (
+        <Caixa {...comum} area={AREAS.titulo} elemento={titulo} estilo={{ fontWeight: "bold" }} />
+      )}
+      {codigo && (
+        <Caixa
+          {...comum}
+          area={AREAS.codigo}
+          elemento={codigo}
+          estiloDoConteudo={caixaDeCodigo(estilo)}
+        />
+      )}
+      {bloco && <BlocoVisual {...bloco} {...comum} />}
+      {legenda && <Caixa {...comum} area={AREAS.legenda} elemento={legenda} />}
       {logo && <TelaFinal arquivo={logo} />}
       {plano.audios.map(({ arquivo, de }) => (
         <Sequence key={arquivo} from={de}>
@@ -54,22 +60,26 @@ function TelaFinal({ arquivo }: { arquivo: string }) {
   );
 }
 
-const CAIXA_DE_CODIGO: CSSProperties = {
+const caixaDeCodigo = ({ destaque, caixa }: Estilo): CSSProperties => ({
   padding: RECUO_DO_CODIGO,
-  color: VERDE,
-  backgroundColor: "#161b22",
-  boxShadow: `inset 0 0 0 2px ${VERDE}`,
+  color: destaque,
+  backgroundColor: caixa,
+  boxShadow: `inset 0 0 0 2px ${destaque}`,
   borderRadius: 16,
-};
+  fontFamily: FONTE_DE_CODIGO,
+});
 
-interface PropsDaCaixa {
+// O que todo elemento precisa saber do tema.
+type DoTema = Pick<Estilo, "destaque" | "recorte">;
+
+interface PropsDaCaixa extends DoTema {
   area: Area;
   elemento: Elemento;
   estilo?: CSSProperties;
   estiloDoConteudo?: CSSProperties;
 }
 
-function Caixa({ area, elemento, estilo, estiloDoConteudo }: PropsDaCaixa) {
+function Caixa({ area, elemento, estilo, estiloDoConteudo, destaque, recorte }: PropsDaCaixa) {
   return (
     <div
       style={{
@@ -83,27 +93,29 @@ function Caixa({ area, elemento, estilo, estiloDoConteudo }: PropsDaCaixa) {
         justifyContent: "center",
         fontSize: elemento.tamanho,
         lineHeight: ALTURA_DA_LINHA,
+        overflow: recorte,
         ...estilo,
       }}
     >
-      <div style={estiloDoConteudo}>
-        <Linhas elemento={elemento} />
+      <div style={{ ...estiloDoConteudo, ...elemento.movimento }}>
+        <Linhas elemento={elemento} destaque={destaque} />
       </div>
     </div>
   );
 }
 
-function Linhas({ elemento }: { elemento: Elemento }) {
+function Linhas({ elemento, destaque }: { elemento: Elemento; destaque: string }) {
   return elemento.blocos.map((linhas, bloco) => (
     <div key={bloco}>
       {linhas.map((linha, indice) => (
-        <LinhaDigitada key={indice} {...linha} />
+        <LinhaDigitada key={indice} {...linha} destaque={destaque} />
       ))}
     </div>
   ));
 }
 
-function BlocoVisual({ icone, ladoDoIcone, disposicao, textos }: Bloco) {
+function BlocoVisual(props: Bloco & DoTema) {
+  const { icone, ladoDoIcone, movimentoDoIcone, disposicao, textos, destaque, recorte } = props;
   const area = AREAS.codigo;
   return (
     <div
@@ -118,9 +130,14 @@ function BlocoVisual({ icone, ladoDoIcone, disposicao, textos }: Bloco) {
         alignItems: "center",
         justifyContent: "center",
         gap: ESPACO_DO_BLOCO,
+        overflow: recorte,
       }}
     >
-      <Icone tracos={icone} lado={ladoDoIcone} />
+      <Icone
+        tracos={icone}
+        lado={ladoDoIcone}
+        estilo={{ color: destaque, ...movimentoDoIcone }}
+      />
       <div
         style={{
           display: "flex",
@@ -135,10 +152,11 @@ function BlocoVisual({ icone, ladoDoIcone, disposicao, textos }: Bloco) {
             style={{
               fontSize: texto.tamanho,
               lineHeight: ALTURA_DA_LINHA,
-              ...(disposicao === "destaque" && { color: VERDE, fontWeight: "bold" }),
+              ...(disposicao === "destaque" && { color: destaque, fontWeight: "bold" }),
+              ...texto.movimento,
             }}
           >
-            <Linhas elemento={texto} />
+            <Linhas elemento={texto} destaque={destaque} />
           </div>
         ))}
       </div>
@@ -146,7 +164,7 @@ function BlocoVisual({ icone, ladoDoIcone, disposicao, textos }: Bloco) {
   );
 }
 
-function Icone({ tracos, lado }: { tracos: Traco[]; lado: number }) {
+function Icone({ tracos, lado, estilo }: { tracos: Traco[]; lado: number; estilo: CSSProperties }) {
   return (
     <svg
       width={lado}
@@ -157,7 +175,7 @@ function Icone({ tracos, lado }: { tracos: Traco[]; lado: number }) {
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
-      style={{ color: VERDE, flexShrink: 0 }}
+      style={{ flexShrink: 0, ...estilo }}
     >
       {tracos.map(({ forma, atributos, desenhado }, indice) =>
         createElement(forma, {
@@ -174,7 +192,7 @@ function Icone({ tracos, lado }: { tracos: Traco[]; lado: number }) {
   );
 }
 
-function LinhaDigitada({ digitado, resto, cursor }: Linha) {
+function LinhaDigitada({ digitado, resto, cursor, destaque }: Linha & { destaque: string }) {
   return (
     <div style={{ whiteSpace: "pre", position: "relative" }}>
       <span>{digitado}</span>
@@ -187,7 +205,7 @@ function LinhaDigitada({ digitado, resto, cursor }: Linha) {
               top: "0.1em",
               width: "0.5em",
               height: "1em",
-              backgroundColor: VERDE,
+              backgroundColor: destaque,
             }}
           />
         )}

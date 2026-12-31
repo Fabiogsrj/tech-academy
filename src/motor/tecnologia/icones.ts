@@ -3,10 +3,21 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import tabela from "./icones.json" with { type: "json" };
+import type { Assunto } from "../../canal/visual.js";
+import ciencia from "./icones-ciencia.json" with { type: "json" };
+import financas from "./icones-financas.json" with { type: "json" };
+import historia from "./icones-historia.json" with { type: "json" };
+import computacao from "./icones.json" with { type: "json" };
 
-// Palavra (em minúsculas) → nome do ícone.
-export const TABELA: Record<string, string> = tabela;
+// De cada assunto: palavra (em minúsculas) → nome do ícone.
+export const TABELAS: Record<Assunto, Record<string, string>> = {
+  computacao,
+  ciencia,
+  historia,
+  financas,
+};
+// A de Computação, a de sempre.
+export const TABELA = TABELAS.computacao;
 export const ICONE_PADRAO = "terminal";
 
 const PASTA = join(
@@ -20,10 +31,11 @@ export type Forma = {
   atributos: Record<string, string>;
 };
 
-export function iconeDa(frase: string): string {
+export function iconeDa(frase: string, assunto: Assunto = "computacao"): string {
+  const tabela = TABELAS[assunto];
   const palavras = frase.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+(-[\p{L}\p{N}]+)*/gu);
-  const achada = palavras?.find((palavra) => Object.hasOwn(TABELA, palavra));
-  return achada === undefined ? ICONE_PADRAO : TABELA[achada]!;
+  const achada = palavras?.find((palavra) => Object.hasOwn(tabela, palavra));
+  return achada === undefined ? ICONE_PADRAO : tabela[achada]!;
 }
 
 // Os ícones da Lucide só têm elementos simples, todos no formato <nome ... />.

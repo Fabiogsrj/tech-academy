@@ -3,11 +3,23 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { gravarLista, lerLista } from "../arquivo/json.js";
-import { CANAL_PADRAO, ErroDeRoteiro } from "../roteiro/roteiro.js";
+import type { Cores, Tema } from "../motor/tecnologia/temas.js";
+import { CANAL_PADRAO } from "../roteiro/roteiro.js";
+import {
+  assuntoValido,
+  coresValidas,
+  ErroDeCanal,
+  temaValido,
+  visualDe,
+  type Visual,
+  type VisualGravado,
+} from "./visual.js";
+
+export { ErroDeCanal };
 
 export const LIMITE_NOME = 60;
 
-export interface Canal {
+export interface Canal extends VisualGravado {
   id: string;
   nome: string;
 }
@@ -23,9 +35,6 @@ export interface CanalDoTenant extends Canal {
   tenantId: string;
   tenant: string;
 }
-
-// É um erro de regra como os do roteiro: a tela mostra a mensagem.
-export class ErroDeCanal extends ErroDeRoteiro {}
 
 // Onde fica o que existia antes dos tenants. Só vai para o disco na primeira
 // criação ou renomeação.
@@ -75,10 +84,37 @@ export function abrirCanais(pasta = "dados") {
     return tenant;
   }
 
+  function alterar(id: string, mudar: (canal: Canal) => void): void {
+    const tenants = listar();
+    const { canais } = tenantDe(tenants, buscar(id).tenantId);
+    mudar(canais.find((c) => c.id === id)!);
+    gravar(tenants);
+  }
+
+  // Sem cores, apaga as trocadas daquele tema.
+  function guardarCores(id: string, tema: Tema, cores?: Cores): void {
+    alterar(id, (canal) => {
+      const { [tema]: _, ...outras } = canal.cores ?? {};
+      canal.cores = cores ? { ...outras, [tema]: cores } : outras;
+    });
+  }
+
   return {
     listar,
     todos,
     buscar,
+    visual: (id: string): Visual => visualDe(buscar(id)),
+    definirVisual(id: string, tema: string, assunto: string): void {
+      const visual = { tema: temaValido(tema), assunto: assuntoValido(assunto) };
+      alterar(id, (canal) => Object.assign(canal, visual));
+    },
+    definirCores(id: string, tema: string, cores: Cores): void {
+      const doTema = temaValido(tema);
+      guardarCores(id, doTema, coresValidas(doTema, cores));
+    },
+    restaurarCores(id: string, tema: string): void {
+      guardarCores(id, temaValido(tema));
+    },
     // Um tenant nasce com o primeiro canal: não existe tenant sem canal.
     criarTenant(nome: string, canal: string): Tenant {
       const tenants = listar();
@@ -106,10 +142,8 @@ export function abrirCanais(pasta = "dados") {
       return canal;
     },
     renomearCanal(id: string, nome: string): void {
-      const tenants = listar();
-      const { canais } = tenantDe(tenants, buscar(id).tenantId);
-      canais.find((c) => c.id === id)!.nome = validarNome(nome, canais, id);
-      gravar(tenants);
+      const irmaos = () => tenantDe(listar(), buscar(id).tenantId).canais;
+      alterar(id, (canal) => (canal.nome = validarNome(nome, irmaos(), id)));
     },
   };
 }
