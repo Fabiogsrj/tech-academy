@@ -72,8 +72,10 @@ export const MONOESPACADA: Letra = { larguraDe: () => 1, limite: colunasEm };
 const ESTREITOS = /[\p{Ll}\d .,;:!?'"()\[\]{}/\\|\-_*$`]/u;
 const LARGOS = /[mwMW@%‰—…ÆŒæœ]/u;
 const MEDIOS = /[\p{Script=Latin}#&+=<>^~–“”‘’]/u;
+const LETRA_DE_OUTRO_ALFABETO = /[^\P{L}\p{Script=Latin}]/u;
 
 function emDe(caractere: string): number {
+  if (LETRA_DE_OUTRO_ALFABETO.test(caractere)) return 1.3;
   if (LARGOS.test(caractere)) return 1.15;
   if (ESTREITOS.test(caractere)) return 0.75;
   // O resto (emoji, outros alfabetos) pode ser mais largo que tudo.

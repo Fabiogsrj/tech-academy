@@ -137,7 +137,7 @@ describe("medida das letras", () => {
     for (const c of "aãç5 .,()-$") expect(largura(c), c).toBe(0.75);
     for (const c of "mwMW@%…—") expect(largura(c), c).toBe(1.15);
     for (const c of "AÉZ#+=–“") expect(largura(c), c).toBe(0.95);
-    for (const c of "🚀中Ж") expect(largura(c), c).toBe(1.3);
+    for (const c of "🚀中Жжω") expect(largura(c), c).toBe(1.3);
   });
 
   it("quebra onde a soma das larguras passa do limite", () => {
